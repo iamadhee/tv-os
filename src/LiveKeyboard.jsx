@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CornerDownLeft } from 'lucide-react';
 import Picker from './design/Picker.jsx';
 
-export default function LiveKeyboard({ desktop, request, notify, online }) {
+export default function LiveKeyboard({ initialField, desktop, request, notify, online }) {
   const [text, setText] = useState('');
-  const [field, setField] = useState(null);
+  const [field, setField] = useState(initialField);
   const [override, setOverride] = useState('');
   const live = useRef('');
   const queue = useRef(Promise.resolve());

@@ -1135,3 +1135,15 @@ body:has(.remote-shell) {
 .trust-details code {
   font-size: var(--type-label);
 }
+.remote-dpad button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.remote-sheet .compact .filters .picker {
+  font-size: var(--type-label);
+  padding-inline: var(--space-md);
+  max-width: 100%;
+}
+.remote-sheet .compact .store-grid button {
+  min-height: var(--tap-min);
+}

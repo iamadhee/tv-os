@@ -529,16 +529,14 @@ export default function RemoteApp() {
                 ['right', ChevronRight],
                 ['down', ChevronDown],
               ].map(([direction, Icon]) => (
-                <button
-                  key={direction}
-                  className={direction}
-                  aria-label={direction === 'enter' ? 'Select' : direction}
+                <PadKey
+                  key={direction + desktop}
+                  direction={direction}
                   disabled={!available}
-                  onClick={() => sendKey(direction)}
+                  send={sendKey}
                 >
-                  {direction !== 'enter' && <Icon size="var(--icon-display)" />}
-                  {direction === 'enter' && <span>OK</span>}
-                </button>
+                  {direction === 'enter' ? <span>OK</span> : <Icon size="var(--icon-display)" />}
+                </PadKey>
               ))}
             </div>
           ) : (
@@ -752,7 +750,13 @@ export default function RemoteApp() {
             </>
           )}
           {panel === 'keyboard' && (
-            <LiveKeyboard desktop={desktop} request={request} notify={notify} online={available} />
+            <LiveKeyboard
+              initialField={desktop ? null : status?.field}
+              desktop={desktop}
+              request={request}
+              notify={notify}
+              online={available}
+            />
           )}
           {panel === 'power' && (
             <div className="remote-power">
@@ -829,5 +833,57 @@ function SectionBar({ current, onSelect }) {
         </button>
       ))}
     </nav>
+  );
+}
+
+// Repeat only directions. Never build up input when the connection is slow.
+function PadKey({ direction, disabled, send, children }) {
+  const held = useRef(null);
+  const repeated = useRef(false);
+  function stop() {
+    clearTimeout(held.current?.timer);
+    held.current = null;
+  }
+  useEffect(() => {
+    if (disabled) stop();
+    document.addEventListener('visibilitychange', stop);
+    window.addEventListener('blur', stop);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', stop);
+      window.removeEventListener('blur', stop);
+    };
+  }, [disabled]);
+  function start(event) {
+    repeated.current = false;
+    if (direction === 'enter' || event.button !== 0 || !event.isPrimary || disabled) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const press = {};
+    held.current = press;
+    async function repeat() {
+      if (held.current !== press) return;
+      repeated.current = true;
+      const ok = await send(direction);
+      if (ok && held.current === press) press.timer = setTimeout(repeat, 125);
+    }
+    press.timer = setTimeout(repeat, 390);
+  }
+  return (
+    <button
+      className={direction}
+      aria-label={direction === 'enter' ? 'Select' : direction}
+      disabled={disabled}
+      onPointerDown={start}
+      onPointerCancel={stop}
+      onPointerUp={stop}
+      onLostPointerCapture={stop}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        if (!repeated.current || e.detail === 0) send(direction);
+        repeated.current = false;
+      }}
+    >
+      {children}
+    </button>
   );
 }

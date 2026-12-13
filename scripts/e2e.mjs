@@ -70,7 +70,18 @@ try {
   await pad.tap();
   await click('PC keys');
   await click('D-pad');
-  await click('right');
+  const right = await button('right').boundingBox();
+  await p.mouse.move(right.x + right.width / 2, right.y + right.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(850);
+  await p.mouse.up();
+  await p.waitForTimeout(180);
+  const repeats = () =>
+    readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8').split('key 106:1 106:0').length - 1;
+  const count = repeats();
+  assert(count >= 2);
+  await p.waitForTimeout(250);
+  assert.equal(repeats(), count);
   await click('Keyboard');
   await Promise.all([
     p.waitForResponse((r) => r.url().endsWith('/input/type') && r.ok(), { timeout: 5000 }),

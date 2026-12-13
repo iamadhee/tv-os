@@ -310,6 +310,7 @@ async function getStatus() {
     bluetoothName: bluetoothDevice ? bluetoothName : null,
     powerEnabled,
     desktopEnabled: Boolean(desktop),
+    field: current ? await browser.field().catch(() => null) : null,
     player: current?.player || null,
     tvOpen: Boolean(current),
     tvFullscreen: current?.fullscreen ?? false,
