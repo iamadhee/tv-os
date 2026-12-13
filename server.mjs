@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
@@ -444,10 +444,36 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, library(req.method === 'POST' ? await readBody(req) : null));
     }
     if (route === '/api/store' && req.method === 'POST') {
-      const { id, install } = await readBody(req);
-      const app = STORE.find((item) => item.id === id);
+      const { id, install, website, name } = await readBody(req);
+      const apps = [...readSavedApps()];
+      if (website && install === true && typeof website === 'string') {
+        const url = webUrl(website);
+        if (!url || url.protocol !== 'https:' || url.username || url.password || url.href.length > 2048)
+          return sendJson(res, 400, { error: 'Use an HTTPS website without login details.' });
+        const hostName = url.hostname.replace(/^www\./, '');
+        const title =
+          String(name || '')
+            .trim()
+            .slice(0, 60) || hostName;
+        const known = STORE.find((a) => new URL(a.url).href === url.href);
+        const entry = known || {
+          id: 'site-' + randomUUID(),
+          name: title,
+          url: url.href,
+          badge: 'Web',
+          tagline: hostName,
+          mark: title.slice(0, 2).toUpperCase(),
+          accent: 'var(--accent-blue)',
+        };
+        if (!apps.some((a) => a.id === entry.id || webUrl(a.url)?.href === url.href)) {
+          apps.push(entry);
+          writeSavedApps(apps);
+        }
+        return sendJson(res, 200, { apps });
+      }
+      const app =
+        STORE.find((item) => item.id === id) || (!install && apps.find((item) => item.id === id));
       if (!app || typeof install !== 'boolean') return sendJson(res, 400, { error: 'Unknown app' });
-      const apps = readSavedApps();
       const others = apps.filter(
         (a) => a.id !== id && a.url.replace(/\/$/, '') !== app.url.replace(/\/$/, ''),
       );

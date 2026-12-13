@@ -31,6 +31,7 @@ arte | ARTE G.E.I.E. | https://apps.apple.com/us/app/arte-tv/id405028510
 bbc | BBC Media Applications Technologies Limited | https://apps.apple.com/gb/app/bbc-iplayer/id416580485
 aljazeera | Al Jazeera Network | https://apps.apple.com/us/app/al-jazeera-%D8%A7%D9%84%D8%AC%D8%B2%D9%8A%D8%B1%D8%A9/id1534955972
 nhk | NHK (Japan Broadcasting Corp.) | https://apps.apple.com/us/app/nhk-world-japan/id350732480
+imdb | IMDb | https://apps.apple.com/us/app/imdb-movies-tv-shows/id342792525
 
 ## Featured scenes
 

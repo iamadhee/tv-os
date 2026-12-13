@@ -116,6 +116,7 @@ export const STORE = [
   ...DEFAULT_APPS,
   ...QUICK_ADD_CATALOG,
   ...[
+    ['imdb', 'IMDb', 'Explore', 'www.imdb.com'],
     ['plex', 'Plex', 'Watch', 'app.plex.tv'],
     ['pluto', 'Pluto TV', 'Live', 'pluto.tv'],
     ['tubi', 'Tubi', 'Watch', 'tubitv.com'],

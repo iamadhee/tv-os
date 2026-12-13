@@ -1097,3 +1097,29 @@ body:has(.remote-shell) {
     display: none;
   }
 }
+.website-tools,
+.website-tools form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+}
+.website-tools {
+  margin-block: var(--space-lg);
+  color: var(--text-secondary);
+}
+.website-tools input {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--type-body);
+  min-width: 0;
+  max-width: 100%;
+}
+.website-tools .primary-cta {
+  margin: 0;
+  font-size: var(--type-body);
+  min-height: var(--control-height);
+}

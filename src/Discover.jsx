@@ -174,13 +174,55 @@ function DiscoverView({
     .map((a) => byId.get(a.id))
     .filter(Boolean);
   const favourites = items.filter((a) => saved.has(a.id));
+  const [adding, setAdding] = useState(false);
+  async function addWebsite(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const raw = String(data.get('website')).trim();
+    try {
+      const url = new URL(raw.includes('://') ? raw : 'https://' + raw);
+      if (
+        !raw ||
+        !url.hostname.includes('.') ||
+        url.protocol !== 'https:' ||
+        url.username ||
+        url.password
+      )
+        throw Error();
+      const result = await request('store', {
+        install: true,
+        website: url.href,
+        name: data.get('title'),
+      });
+      changeApps(result.apps);
+      setAdding(false);
+      setSearch('');
+      setFilters({});
+      setMessage(url.hostname + ' is on TV Home');
+    } catch {
+      setMessage('Check the website address and connection. Use HTTPS without login details.');
+    }
+  }
   const store = section === 'Store';
   const home = section === 'Home';
   const library = section === 'Library';
   const query = search.trim().toLowerCase();
   const base = useMemo(
-    () => (store ? STORE : home || library ? items : items.filter((a) => a.kind === section)),
-    [section, items],
+    () =>
+      store
+        ? [
+            ...apps.filter(
+              (a) =>
+                !STORE.some(
+                  (b) => a.id === b.id || a.url.replace(/\/$/, '') === b.url.replace(/\/$/, ''),
+                ),
+            ),
+            ...STORE,
+          ]
+        : home || library
+          ? items
+          : items.filter((a) => a.kind === section),
+    [section, items, apps],
   );
   const fields = store
     ? { badge: 'Category' }
@@ -203,7 +245,7 @@ function DiscoverView({
   );
   const matches = (a) =>
     !query ||
-    [a.name, a.artist, a.genre, a.badge, a.country, country(a), language(a)]
+    [a.name, store ? a.url : null, a.artist, a.genre, a.badge, a.country, country(a), language(a)]
       .join(' ')
       .toLowerCase()
       .includes(query);
@@ -386,7 +428,36 @@ function DiscoverView({
       )}
       {store ? (
         <>
-          <p>Install web apps on TV Home. Some services require a subscription or a supported region.</p>
+          <div className="website-tools">
+            <button className="primary-cta" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+              <Plus size="var(--icon-medium)" />
+              {adding ? 'Cancel' : 'Add website'}
+            </button>
+            {adding ? (
+              <form onSubmit={addWebsite}>
+                <input
+                  name="website"
+                  type="text"
+                  inputMode="url"
+                  placeholder="example.com"
+                  aria-label="Website address"
+                  required
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  maxLength={2048}
+                />
+                <input
+                  name="title"
+                  placeholder="Name (optional)"
+                  aria-label="Website name"
+                  maxLength={60}
+                />
+                <button className="primary-cta">Add to TV Home</button>
+              </form>
+            ) : (
+              <span>Save any HTTPS site to TV Home.</span>
+            )}
+          </div>
           <div className="store-grid">
             {filtered.map((a) => {
               const found = apps.some(

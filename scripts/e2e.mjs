@@ -125,6 +125,15 @@ try {
   await click('Category');
   await p.getByRole('option', { name: 'Category', exact: true }).click();
 
+  await click('Install IMDb');
+  assert((await api('apps')).apps.some((a) => a.id === 'imdb'));
+  await click('Remove IMDb');
+  await click('Add website');
+  await p.getByLabel('Website address').fill('example.org/watch');
+  await p.getByLabel('Website name').fill('Example TV');
+  await click('Add to TV Home');
+  await click('Remove Example TV');
+  assert(!(await api('apps')).apps.some((a) => a.name === 'Example TV'));
   await click('Install Plex');
   assert((await api('apps')).apps.some((a) => a.id === 'plex'));
   await click('Remove Plex');
