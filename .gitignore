@@ -8,3 +8,13 @@ __pycache__/
 *.deb
 .dev/
 tv-os-*-source.tar.gz
+
+# Private host state and local credentials
+*.sqlite
+*.sqlite-*
+*.key
+*.pem
+*.crt
+*.cer
+remote-key
+remote-key-https

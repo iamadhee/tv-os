@@ -30,6 +30,14 @@
   },
   "description": "A fullscreen Linux TV launcher with a phone remote scoped to the TV browser window",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamadhee/tv-os.git"
+  },
+  "homepage": "https://github.com/iamadhee/tv-os#readme",
+  "bugs": {
+    "url": "https://github.com/iamadhee/tv-os/issues"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -58,6 +66,7 @@
     "media.mjs",
     "discovery.mjs",
     "CONTRIBUTING.md",
+    "SECURITY.md",
     "NOTICE"
   ],
   "dependencies": {

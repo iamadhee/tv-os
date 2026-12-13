@@ -1,6 +1,6 @@
 # Start TV OS with a Linux desktop
 
-For a desktop with systemd user services, save the following in `~/.config/systemd/user/tv-os.service`. Replace `/path/to/tv-os` with the output of `command -v tv-os`. Include `--lan` if you want to pair a phone. The user service needs access to your graphical session environment.
+For a desktop with systemd user services, save the following in `~/.config/systemd/user/tv-os.service`. Replace `/path/to/tv-os` with the output of `command -v tv-os`. The example enables HTTPS for the phone. Install OpenSSL first and follow [the pairing guide](https.md). For a local-only host, remove both the HTTPS environment line and `--lan`. The user service needs access to your graphical session environment.
 
 ```ini
 [Unit]
@@ -9,6 +9,7 @@ After=graphical-session.target
 PartOf=graphical-session.target
 
 [Service]
+Environment=TV_OS_HTTPS_PORT=4174
 ExecStart=/path/to/tv-os serve --lan
 Restart=on-failure
 

@@ -1,117 +1,132 @@
 # TV OS
 
-TV OS turns a Linux desktop with a TV attached into a big-screen launcher for websites. Your phone runs a paired remote in its browser. TV Home and the websites you open share a standalone fullscreen Chromium app window.
+[![Linux checks](https://github.com/iamadhee/tv-os/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/iamadhee/tv-os/actions/workflows/test.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-By default the remote targets that specific browser window. D-pad commands, live typing, and trackpad gestures can reach it while an unrelated desktop app has focus. TV OS does not need a desktop-wide keyboard or mouse injector, elevated privileges, or a separate desktop session.
+**Turn a Linux computer connected to your TV into a fullscreen media hub. Use your phone as the remote.**
 
-For a single system cursor across TV OS and desktop apps, enable [desktop control](docs/desktop.md#one-system-cursor). The paired phone trackpad then works even with the TV window closed. Use **TV** or **Laptop** in the remote header or keyboard to choose where keys go.
+TV OS opens a dedicated Chromium window. By default, typing on the phone and moving its trackpad control that window, even when someone is using another app on the same computer. You can opt into a shared desktop cursor and laptop keyboard.
 
-Open **Store** on the TV or phone to install IMDb or another curated web app. Use **Add website** for your own HTTPS address. These shortcuts open in the fullscreen TV browser. The publisher controls playback, navigation, ads and sign-in.
+<p align="center">
+  <img src="docs/images/home.jpg" width="77%" alt="TV Home with the Live TV feature, search and installed apps">
+  <img src="docs/images/remote.png" width="20%" alt="Phone remote with optional laptop controls, D-pad, playback and volume">
+</p>
 
-The remote sends edits as you type. Focus a field, then tap **Keyboard**. Check the highlighted destination before typing. With the TV window closed, a paired desktop-enabled remote opens the keyboard in Laptop mode. TV Home starts a search when you type without selecting a field. The phone requests the field layout without reading its contents. For desktop hints, the host needs Python 3 with PyGObject and AT-SPI. Use the keyboard layout picker for fields that lack accessible metadata, including some embedded frames. Choose **Private** for sensitive entries.
+[Install](#installation) · [Pair a phone](#pair-a-phone) · [Usage](docs/usage.md) · [Configuration](docs/configuration.md) · [Contribute](CONTRIBUTING.md)
 
-## Sign in with Google or Spotify
+## What you can do
 
-For Spotify, choose **Log in** in the web player or use **Remote settings → Spotify sign-in**. In the separate browser, choose **Continue with Google** if [Google is linked to your Spotify account](https://support.spotify.com/us/article/google-login-help/). For YouTube, use **Remote settings → Google sign-in**. Both options are also available from the user icon on TV Home.
+- **Watch and listen.** Browse live TV, internet radio and music. Play local files or bring your own M3U playlist and XMLTV guide.
+- **Find something to watch.** Browse streaming charts, save titles and open them on the provider’s site. Recommendations use the library on this computer.
+- **Make Home yours.** Install web shortcuts from the Store or add an HTTPS website.
+- **Control playback from the sofa.** Use a D-pad, trackpad and live keyboard in a mobile browser. The remote can also be added to your phone’s home screen.
 
-TV OS releases its fullscreen browser and opens a normal browser window using the dedicated TV profile. Complete any browser setup and sign in directly on the computer. TV Home returns automatically when the Spotify Web Player or Google Account window title appears and stays visible for a few seconds. Reopen your app from Home. If the browser stays open, press **Home** on the remote or close the sign-in window.
+TV OS runs on an existing Linux desktop. Streaming services may require an account, subscription or DRM support. Catalogues and playable streams vary by region. See [media sources and coverage](docs/usage.md#watch-and-listen).
 
-Automatic return requires Python 3, PyGObject and AT-SPI on Linux. The helper checks only the window titles of the temporary browser process. It does not read the page, credentials, URLs or cookies. Localized or changed titles may require the Home button.
+## Installation
 
-[Google may reject software-controlled browsers](https://support.google.com/accounts/answer/7675428?hl=en). The sign-in window has no TV debugging connection. TV OS leaves account verification to Google. Use a local keyboard for passwords. Anyone with access to the shared TV profile may be able to use its signed-in services.
+You need a **Linux graphical session**, **Node.js 22.13 or newer** with npm, Git and a desktop Chromium-family browser. Google Chrome is used for testing. Install OpenSSL for encrypted phone control.
 
-## Discover films and series
+### Try it from source
 
-Browse Home on the TV or tap **Search** on the remote. Choose **All services** to filter the Home shelves. Clear the selection to show every service. Search covers the full loaded catalogue, including other services. Open **Details** to save a title to **My list**, or open the publisher's title page on the TV. Find saved and recently opened titles in **Library**.
-
-The host reads public charts and collections from Netflix, Prime Video, Apple TV and SonyLIV. Regional charts default to India. The global shelves use Netflix's global English-language charts. Ranks belong to each provider and category. New releases depend on the labels in the published collections. Coverage varies by location and provider, and the catalogue is partial. Playback, accounts, subscriptions and availability are managed by each publisher.
-
-**For you** uses the services, genres and formats of titles saved or opened on this TV. TV OS stores these choices locally and shares them with paired remotes. Opening a title records the launch without tracking playback on the provider's site.
-
-## Watch and listen
-
-Choose **Live TV**, **Radio**, or **Music** to browse free streams. Home search covers installed web apps, directory titles, artists and local media. Pick a featured country for your Home shelves. Save a favourite with the heart. Use the queue button to add an item during playback. The player can collapse while browsing. Opening a third-party web app leaves the built-in player.
-
-The app store installs website shortcuts on TV Home. Manage custom websites in **Apps**. Streaming accounts and availability depend on the service.
-
-| Source | Coverage |
-| --- | --- |
-| [IPTV-org](https://github.com/iptv-org/iptv) | Public directory of HTTPS HLS channels and feed languages |
-| [Radio Browser](https://www.radio-browser.info/) | Popular HTTPS radio streams that passed the directory check |
-| [Audius](https://audius.co/) | Up to 100 trending tracks marked streamable and ungated |
-| Personal media | Browser-compatible files, local M3U lists and XMLTV programme data |
-
-Directory entries change. Individual streams may be offline, region-restricted, or incompatible with browser playback. Now and next listings require a matching XMLTV guide. Favourites, history and playback positions use SQLite on the host. The browser retrieves streams and images directly from their publishers.
-
-## Install
-
-The host needs Linux, Node.js 22.13 or later, and an installed desktop Chromium-family browser. Chrome is the browser used for local verification. Streaming sites handle their own accounts, playback, regional availability, and DRM. Some sites and Chromium builds have different playback support.
-
-For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.6_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
-
-For a user installation from a checkout, run the following commands.
+Run these commands as your desktop user. The first terminal runs the host on this computer only.
 
 ```sh
-npm ci
-npm pack
-npm install --global ./tv-os-2.3.6.tgz
-```
-
-To update, install the new archive and restart the host. Use `npm uninstall --global tv-os` to remove the npm installation. Both uninstall methods preserve user data.
-
-Run the host as your desktop user from the graphical session.
-
-```sh
-tv-os serve --lan
-```
-
-In a second terminal, run:
-
-```sh
-tv-os open
-```
-
-For encrypted phone control, [set up HTTPS](docs/https.md) before pairing. Choose **Phone remote** on TV Home. On the same Wi-Fi, scan the setup code for Android or iPhone instructions. Check the secure connection, then scan the pairing code. If using an HTTP-only host, there is one pairing code. The app list syncs from TV Home. You can also paste any HTTP or HTTPS link into the remote's **Apps** panel. Use **Home** to go back to the launcher.
-
-For local-only operation, use `tv-os serve` without `--lan`. The host then listens on loopback. A phone cannot pair until you enable LAN listening. On a multi-interface host, set `TV_OS_REMOTE_URL` if the automatically selected IPv4 address is unreachable from your phone.
-
-## Configuration
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `TV_OS_HOST` | `127.0.0.1` | Listen address. `--lan` listens on all IPv4 interfaces. Keep loopback reachable for the TV browser and CLI. |
-| `TV_OS_WINDOW_POSITION` | Unset | Initial browser coordinates such as `1920,0`. Some Wayland compositors assign the display themselves. |
-| `TV_OS_MEDIA_DIR` | Unset | Folder of playable media to share with paired devices. |
-| `TV_OS_M3U` | Unset | Path to a local extended M3U file with absolute HTTP or HTTPS stream URLs. |
-| `TV_OS_XMLTV` | Unset | Path to an uncompressed XMLTV file. Match channel IDs to M3U tvg-id values. |
-| `TV_OS_DISCOVERY` | `1` | Set to `0` to skip streaming chart requests and keep live directories enabled. |
-| `TV_OS_OFFLINE` | `0` | Set to `1` to skip remote directory downloads. |
-| `TV_OS_PORT` | `4173` | Host port. Use the same value for `tv-os serve` and `tv-os open`. |
-| `TV_OS_HTTPS_PORT` | Unset | Enable a dedicated HTTPS phone port and block LAN control on the HTTP port. Requires OpenSSL. |
-| `TV_OS_REMOTE_URL` | First available LAN IPv4 address and `/remote` | Override the address advertised in the pairing dialog. Include `/remote`. |
-| `TV_OS_DATA_DIR` | `${XDG_STATE_HOME:-~/.local/state}/tv-os` | App list and dedicated streaming browser profile. |
-| `TV_OS_BROWSER` | First installed Chrome, Chromium, or Brave | Absolute browser executable path or command name. |
-| `TV_OS_REMOTE_KEY` | Random key in `${XDG_CONFIG_HOME:-~/.config}/tv-os/remote-key` | Override the shared remote key. Remove the generated file and restart the host to revoke existing pairings. |
-| `TV_OS_BLUETOOTH_DEVICE` | Unset | Optional previously paired audio device address. Uses `bluetoothctl`. |
-| `TV_OS_BLUETOOTH_NAME` | `Bluetooth audio` | Display name for that audio device. |
-| `TV_OS_ENABLE_POWER` | `0` | Set to `1` to expose suspend, restart, and shutdown through the paired remote. Uses host `systemctl` permissions. |
-
-Volume and mute use PipeWire's `wpctl` on the host. The browser profile persists across restarts and has its own streaming logins. For a pre-package installation, copy its `data/apps.json` to the configured data directory before launching. Desktop startup examples are in [docs/desktop.md](docs/desktop.md).
-
-The plain HTTP remote is intended for a trusted local network. The pairing key is a shared bearer credential and is sent over that connection. Use a correctly configured HTTPS endpoint for encrypted transport. Do not forward the LAN port to the public Internet. A reverse proxy should keep the public Host and Origin information when forwarding requests.
-
-## Development
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the isolated sandbox and automated package checks.
-
-```sh
+git clone https://github.com/iamadhee/tv-os.git
+cd tv-os
 npm ci
 npm run build
-npm test
 npm start
+```
+
+In a second terminal, open the same checkout and launch the fullscreen window.
+
+```sh
+cd tv-os
 node bin/tv-os.mjs open
 ```
 
-React renders the TV and remote. The Node host serves the built frontend and handles pairing, the app list, display commands, and optional system integrations. A private Chrome DevTools Protocol pipe connects the host to the TV browser. It uses a single owned page target for navigation and for keyboard and pointer input. No browser debug network port is required.
+You should see TV Home. Use the arrow keys and Enter to browse. You can also try the [remote on this computer](http://127.0.0.1:4173/remote). To switch to phone control, stop the first host with Ctrl+C before starting it again in LAN mode.
 
-See [docs/project-scope.md](docs/project-scope.md) for the product gap and the release criteria. Original code is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for third-party credits.
+### Install the CLI for your user
+
+From the checkout after `npm ci`, build and install the local package. The build runs automatically during `npm pack`.
+
+```sh
+archive=$(npm pack --silent)
+npm install --global --prefix "$HOME/.local" "./$archive"
+export PATH="$HOME/.local/bin:$PATH"
+tv-os --help
+```
+
+Add the PATH line to your shell profile if needed. Use `tv-os serve` and `tv-os open` in separate terminals for local use. To set up automatic startup, see [Linux desktop integration](docs/desktop.md).
+
+### Debian or Ubuntu
+
+With `dpkg-deb` installed, run these commands from the checkout. The system package manager must be able to satisfy the Node.js dependency.
+
+```sh
+npm ci
+npm run deb
+version=$(node -p "require('./package.json').version")
+sudo apt install "./tv-os_${version}_all.deb"
+```
+
+The **TV OS** menu entry opens Home and starts a LAN host if needed. For encrypted control, start the HTTPS host below before using the menu entry.
+
+## Pair a phone
+
+Connect both devices to the same trusted network. Start the installed CLI with HTTPS enabled. For a source checkout, substitute `node bin/tv-os.mjs` for `tv-os` in both commands.
+
+```sh
+# Terminal 1
+TV_OS_HTTPS_PORT=4174 tv-os serve --lan
+```
+
+```sh
+# Terminal 2
+tv-os open
+```
+
+1. Select **Phone remote** on TV Home and scan the first QR code.
+2. Follow the [Android or iPhone certificate guide](docs/https.md). Compare the certificate fingerprint with the one shown on the TV before trusting it. Stop if they differ.
+3. Tap **Check secure connection**. Scan the second QR code to pair. Keep this code private.
+4. Tap **Home**, then open **Apps** or choose **Trackpad**. For live typing, focus a text field and tap **Keyboard**.
+
+Keep both ports on your private network. Running `--lan` without the HTTPS setting exposes the remote over plain HTTP. [Desktop control](docs/desktop.md#one-system-cursor) and host power controls are optional and disabled by default.
+
+## Everyday controls
+
+| I want to… | How |
+| --- | --- |
+| Search across apps and titles | Press `/` on TV Home or tap **Search** on the remote. |
+| Add a website | Open **Store → Add website**, enter its address and choose **Add to TV Home**. |
+| Play a file or playlist | [Configure local media](docs/usage.md#play-your-own-files) and open **Library** or **Live TV**. |
+| Sign in to Spotify or Google | Open **Remote settings** and choose the provider. [Complete sign-in on the computer](docs/usage.md#sign-in-with-google-or-spotify). |
+| Return from a website | Tap **Home** to return to the launcher or **Back** for browser history. |
+| Type in a laptop app | Enable [desktop control](docs/desktop.md#one-system-cursor), focus the field, then choose **Keyboard → Laptop**. |
+
+## Troubleshooting
+
+- **Home does not open.** Check that the host is running in your graphical session. Set `TV_OS_BROWSER` to the installed browser executable if automatic detection fails.
+- **The phone cannot connect.** Check that the host started with `--lan`, both devices can reach each other and the firewall allows the selected ports on your LAN. Use the alternate address in the setup guide if the hostname fails.
+- **Volume controls are unavailable.** Check the host’s default audio output with `wpctl get-volume @DEFAULT_AUDIO_SINK@`. Volume and mute use PipeWire and WirePlumber.
+- **A stream fails.** Try another channel. Availability, browser codecs and cross-origin access vary by source.
+
+For more details, see the [usage guide](docs/usage.md), [environment variables and storage](docs/configuration.md) and [security policy](SECURITY.md).
+
+## Update or uninstall
+
+Stop the host before updating. Run `git pull --ff-only`, then repeat your installation method and restart the host. For the user installation, run `npm ci` before packing the update.
+
+Remove a user installation with `npm uninstall --global --prefix "$HOME/.local" tv-os`. For Debian packages, use `sudo apt remove tv-os`. Both keep your library, pairing configuration and browser profile. Remove any [user service](docs/desktop.md) you created and [remove the TV certificate](docs/https.md) from phones you no longer use with it.
+
+## Contributing
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) for a private development sandbox, tests and the pull request workflow. Good starting points include [adding a provider](docs/providers.md), improving [TV navigation and phone layouts](docs/design-system.md) and reproducing [open issues](https://github.com/iamadhee/tv-os/issues).
+
+Please [report vulnerabilities privately](https://github.com/iamadhee/tv-os/security/advisories/new). Never attach a pairing QR code, browser profile, credentials or private playlist to a public issue.
+
+## License and credits
+
+Original code is licensed under [Apache-2.0](LICENSE). TV OS is independent of the services it opens. Third-party marks, images and streams belong to their respective owners. See [NOTICE](NOTICE), [artwork sources](docs/app-artwork.md) and [project scope](docs/project-scope.md).

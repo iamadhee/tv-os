@@ -23,7 +23,7 @@ The differentiator to validate is a TV-specific browser window that stays indepe
 4. Close the TV window. The remote reports that it is closed, and tapping Home opens the TV again without closing another window.
 5. Repeat on a second Linux machine before making broad distribution or compositor compatibility claims.
 
-Before publishing, review rights and attribution for bundled service marks, and choose a public package and repository name. The default streaming links require whatever accounts and browser support each service normally requires.
+See [artwork sources](app-artwork.md) for attribution and review usage rights before redistributing service marks. The default streaming links require whatever accounts and browser support each service normally requires.
 
 ## Launcher artwork
 

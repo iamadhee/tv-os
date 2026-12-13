@@ -1,29 +1,73 @@
 # Contributing to TV OS
 
-A Linux desktop with Node 22.13 or newer and Google Chrome is enough for the core tests. Install FFmpeg for the package test. To use another Chromium build, set `TV_OS_BROWSER` to its executable path.
+Start with a small change that someone can test on a TV or phone. A clear reproduction, a documentation correction or a keyboard navigation fix is a useful first contribution.
 
-## Run a private development instance
+## Set up a checkout
+
+Use a Linux desktop with Git, Node.js 22.13 or newer, npm, OpenSSL and Google Chrome. Set `TV_OS_BROWSER` to the path of another Chromium-family executable if needed. The end-to-end suite uses FFmpeg to generate a test audio file. The Debian build needs `dpkg-deb`.
+
+1. [Fork the repository](https://github.com/iamadhee/tv-os/fork).
+2. Replace `YOUR-USERNAME` below with your GitHub username.
 
 ```sh
+git clone https://github.com/YOUR-USERNAME/tv-os.git
+cd tv-os
+git remote add upstream https://github.com/iamadhee/tv-os.git
+git switch -c fix/remote-focus
 npm ci
+```
+
+## Run an isolated instance
+
+```sh
 npm run sandbox
 ```
 
-The sandbox binds to loopback on port 44173. It keeps its profile, app list, pairing key and SQLite files under the ignored `.dev/` directory. From another terminal, run `TV_OS_PORT=44173 node bin/tv-os.mjs open`. Visit http://127.0.0.1:44173/remote in another browser to try the controller. Restart the sandbox after edits. Set `TV_OS_OFFLINE=1` to disable directory downloads.
+From a second terminal in the same checkout, launch the TV.
 
-## Pick a first change
+```sh
+TV_OS_PORT=44173 node bin/tv-os.mjs open
+```
 
-Read the [design system](docs/design-system.md) before changing the TV or remote.
+Open [the browser remote](http://127.0.0.1:44173/remote) in another browser window. The sandbox uses loopback and stores test data in the ignored `.dev/` directory. Restart it after editing the code. Use `TV_OS_OFFLINE=1 npm run sandbox` to skip external catalogue requests. For a real phone, follow [the HTTPS setup guide](docs/https.md) using a separate test profile.
 
-- Add a web app in the `STORE` array in `src/apps.js`. Give it a stable ID and a direct HTTPS address. Supply a square publisher icon and record its source in [app artwork](docs/app-artwork.md).
-- Add a media provider following [the provider guide](docs/providers.md).
-- Improve navigation in `src/navigation.js`. Test with the four arrows, Enter and Escape before submitting.
-- Check layout at 1280×720 and 390×844. Verify that long titles, missing artwork, an empty library and a failed source still leave useful controls on screen.
+## Find the right files
 
-## Verify a change
+| Area | Start here |
+| --- | --- |
+| Home, focus and directional navigation | [App.jsx](src/App.jsx), [navigation.js](src/navigation.js) |
+| Phone controls and typing | [RemoteApp.jsx](src/RemoteApp.jsx), [LiveKeyboard.jsx](src/LiveKeyboard.jsx) |
+| Web app catalogue and artwork | [apps.js](src/apps.js), [artwork sources](docs/app-artwork.md) |
+| Live directories, local playback and streaming discovery | [Provider guide](docs/providers.md), [Player.jsx](src/Player.jsx) |
+| API, browser isolation and pairing | [server.mjs](server.mjs), [browser.mjs](browser.mjs), [https.mjs](https.mjs) |
+| Shared styles and interaction patterns | [Design system](docs/design-system.md), [design tokens](src/design/tokens.css) |
 
-Run `npm run check` for syntax and browser isolation. Run `npm run e2e` to build and install a temporary package, pair a browser, exercise the store and local player, and uninstall it. The suite generates a test sound, uses temporary state and starts a muted Chrome instance. It needs port 44493. Set `TV_OS_OFFLINE=0` for the optional live network test. External providers may block individual regions.
+For a web app, add a stable ID and direct HTTPS URL to `STORE`. Include the publisher source and permission information for new artwork. Use synthetic test records for providers. Keep desktop-wide input opt-in and preserve the default isolation between TV commands and unrelated desktop windows.
 
-For a pull request, describe the problem, how to reproduce it, and which checks you ran. Include TV and phone screenshots for visual changes. Exclude profile files, account data, pairing codes and private playlist URLs. Keep provider work independent of desktop input. A remote command should target only the owned TV page unless the user explicitly selected a host control.
+## Check your work
 
-For sign-in changes, run `node scripts/sign-in-desktop.mjs` in a Linux graphical session with Python 3, PyGObject and AT-SPI. The test opens Chrome using a temporary profile and local test pages. It checks that the browser stays open during a prompt and that each supported destination restores one fullscreen Home with the same profile. The package test also checks the phone’s Home button during sign-in.
+| Command | What it checks |
+| --- | --- |
+| `npm run check` | Host syntax, automated tests, browser isolation and shared design rules |
+| `npm run build` | Production frontend and bundled library notices |
+| `npm run e2e` | A fresh package install, phone pairing, keyboard, navigation, playback, recovery and uninstall |
+| `npm run deb` | Debian package assembly |
+| `TV_OS_OFFLINE=0 npm run e2e` | Optional live provider checks that depend on network and region |
+
+The end-to-end test needs port 44493 and starts a temporary LAN host with a muted headless browser. It captures desktop input in a test log. Use a trusted test network. For sign-in changes, run `node scripts/sign-in-desktop.mjs` in a graphical Linux session with Python 3, PyGObject and AT-SPI. It uses temporary browser profiles and local pages.
+
+For interface work, try a 1280×720 TV and a 390×844 phone, then rotate the phone. Check arrow keys, Enter, Escape, touch, focus return, reduced motion, a failed source and reconnection. Include a regression test for a bug when possible. Use the repository’s Prettier settings for files you change.
+
+## Open a pull request
+
+Commit only the files you intend to share. Check the staged diff for private URLs, pairing codes, screenshots of accounts and generated files.
+
+```sh
+git diff --cached
+git commit -m "Restore focus after closing the remote keyboard"
+git push -u origin HEAD
+```
+
+[Open a pull request](https://github.com/iamadhee/tv-os/compare) against `main`. Describe the problem, how to reproduce it and what changed. List the checks you ran and any untested hardware. For visual changes, include screenshots from a demo profile. Keep unrelated improvements in separate pull requests.
+
+For a security issue, follow [SECURITY.md](SECURITY.md) before opening a public issue or pull request.

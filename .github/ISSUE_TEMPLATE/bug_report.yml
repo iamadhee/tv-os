@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible problem with TV OS or the phone remote.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, [send a private report](https://github.com/iamadhee/tv-os/security/advisories/new).
+        Remove pairing codes, private links and account details before posting.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Installation or upgrade
+        - TV Home or Store
+        - Phone remote or pairing
+        - Playback or media library
+        - Sign-in or web apps
+        - Desktop integration
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the TV OS version or commit, Linux distribution and browser. For remote issues, include the phone OS, browser and control mode.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open…
+        2. Select…
+        3. Press…
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
