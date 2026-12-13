@@ -21,7 +21,7 @@ Maintainer: TV OS contributors
 Section: video
 Priority: optional
 Depends: nodejs (>= 22.13.0), google-chrome-stable | chromium | chromium-browser | brave-browser
-Recommends: wireplumber
+Recommends: wireplumber, openssl, python3-gi, gir1.2-atspi-2.0
 Description: Fullscreen streaming launcher with a paired phone remote
 CONTROL
 cat > "$root/usr/share/applications/tv-os.desktop" <<'DESKTOP'

@@ -188,7 +188,9 @@ export default function App() {
             margin: 2,
             width: 240,
           }));
-        if (!controller.signal.aborted) setPairing({ ...data, qr });
+        const setupQr =
+          data.setup && (await QRCode.toDataURL(data.setup.url, { margin: 2, width: 240 }));
+        if (!controller.signal.aborted) setPairing({ ...data, qr, setupQr });
       } catch (error) {
         if (!controller.signal.aborted) setPairError(error.message);
       }
@@ -817,16 +819,36 @@ export default function App() {
           {!pairError && !pairing && <p role="status">Loading pairing details…</p>}
           {pairing &&
             (pairing.url ? (
-              <div className="pair-details">
-                <img src={pairing.qr} alt="Scan to pair your phone remote" width="224" height="224" />
-                <div>
-                  <p>Scan with your phone on the same network.</p>
-                  <p>
-                    To pair manually, open <strong>{pairing.url}</strong> and enter this key.
-                  </p>
-                  <code>{pairing.key}</code>
+              <>
+                {pairing.setup && (
+                  <div className="pair-details trust-details">
+                    <img
+                      src={pairing.setupQr}
+                      alt="Download the public TV OS certificate"
+                      width="160"
+                      height="160"
+                    />
+                    <div>
+                      <strong>1 · Trust this TV once</strong>
+                      <p>
+                        Download the certificate. Verify its SHA-256 fingerprint before trusting it. On
+                        iPhone, enable full trust in Certificate Trust Settings.
+                      </p>
+                      <code>{pairing.setup.fingerprint}</code>
+                    </div>
+                  </div>
+                )}
+                <div className="pair-details">
+                  <img src={pairing.qr} alt="Scan to pair your phone remote" width="224" height="224" />
+                  <div>
+                    <strong>{pairing.setup ? '2 · Pair over HTTPS' : 'Scan on the same network'}</strong>
+                    <p>
+                      To pair manually, open <strong>{pairing.url}</strong> and enter this key.
+                    </p>
+                    <code>{pairing.key}</code>
+                  </div>
                 </div>
-              </div>
+              </>
             ) : (
               <p>
                 The remote is local to this machine. Start TV OS with <code>tv-os serve --lan</code> to

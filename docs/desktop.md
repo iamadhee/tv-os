@@ -48,4 +48,4 @@ Refresh the paired remote. **Trackpad** moves the same cursor as a physical mous
 
 Keyboard, D-pad and playback buttons initially control TV OS. Tap **PC keys** to direct keys to the focused window and media buttons to the system player. Desktop typing supports printable characters on a US English layout. Tap **PC keys** again or open TV Home to return keys to TV OS. App launches and closing the TV window always use the TV browser.
 
-Enable this only on a trusted network with trusted paired devices. Anyone with the pairing key can control your desktop, including typing into a focused terminal. The built-in HTTP connection is unencrypted. Remove the setting and restart to restore TV-only input.
+Enable this only on a trusted network with trusted paired devices. Anyone with the pairing key can control your desktop, including typing into a focused terminal. Use [HTTPS](https.md) before pairing. Plain HTTP is unencrypted. Remove the setting and restart to restore TV-only input.

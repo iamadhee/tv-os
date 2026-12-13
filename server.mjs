@@ -1,4 +1,6 @@
 import http from 'node:http';
+import https from 'node:https';
+import { prepareHttps } from './https.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,7 +31,10 @@ const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
 const APPS_FILE = path.join(dataDir, 'apps.json');
-const remoteKey = Buffer.from(getRemoteKey());
+const tls = process.env.TV_OS_HTTPS_PORT
+  ? prepareHttps(dataDir, getLocalIp().ip, port, Number(process.env.TV_OS_HTTPS_PORT))
+  : null;
+const remoteKey = Buffer.from(getRemoteKey(Boolean(tls)));
 const browser = createBrowser({ executable: browserExecutable, profileDir, homeUrl });
 const desktop = process.env.TV_OS_ENABLE_DESKTOP === '1' ? createDesktop() : null;
 const LOCAL_HOSTS = new Set([`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]);
@@ -398,7 +403,7 @@ function serveStatic(reqPath, res) {
   fs.createReadStream(filePath).pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -407,7 +412,22 @@ const server = http.createServer(async (req, res) => {
     "default-src 'self'; worker-src 'self' blob:; connect-src 'self' https: http:; media-src 'self' blob: https: http:; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
   );
   const route = (req.url || '/').split('?')[0];
-  const local = isLocal(req);
+  const local = !req.socket.encrypted && isLocal(req);
+  if (tls && !local && !req.socket.encrypted) {
+    if (route === '/tv-os.crt' && req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'application/x-x509-ca-cert',
+        'Content-Disposition': 'attachment; filename="tv-os.crt"',
+        'Cache-Control': 'no-store',
+      });
+      return res.end(tls.certificate);
+    }
+    if (req.method === 'GET' && ['/', '/remote', '/remote/'].includes(route)) {
+      res.writeHead(302, { Location: tls.url, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    return sendJson(res, 403, { error: 'Use the HTTPS remote and pair again' });
+  }
 
   try {
     if (route.startsWith('/api/')) {
@@ -431,8 +451,9 @@ const server = http.createServer(async (req, res) => {
       }
       const ip = getLocalIp().ip;
       const url =
-        remoteUrl || (host === '127.0.0.1' || ip === 'Offline' ? '' : `http://${ip}:${port}/remote`);
-      return sendJson(res, 200, { url, key: url ? remoteKey.toString() : null });
+        (tls && host !== '127.0.0.1' ? tls.url : remoteUrl) ||
+        (host === '127.0.0.1' || ip === 'Offline' ? '' : `http://${ip}:${port}/remote`);
+      return sendJson(res, 200, { url, key: url ? remoteKey.toString() : null, setup: tls?.setup });
     }
     if (route.startsWith('/api/catalog/') && req.method === 'GET') {
       return sendJson(res, 200, await catalog(route.split('/').pop()));
@@ -659,8 +680,11 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     return sendJson(res, 500, { error: String(err?.message || err) });
   }
-});
-
-server.listen(port, host, () => {
+}
+if (tls)
+  https
+    .createServer(tls.options, handle)
+    .listen(tls.port, host, () => console.log('TV Remote at ' + tls.url));
+http.createServer(handle).listen(port, host, () => {
   console.log(`TV OS listening on http://${host}:${port}`);
 });

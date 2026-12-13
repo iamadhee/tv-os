@@ -1123,3 +1123,15 @@ body:has(.remote-shell) {
   font-size: var(--type-body);
   min-height: var(--control-height);
 }
+.pair-card:has(.trust-details) {
+  width: var(--phone-wide-limit);
+  max-width: var(--picker-width-tv);
+}
+.trust-details {
+  margin-bottom: var(--space-lg);
+  padding-bottom: var(--space-lg);
+  border-bottom: var(--line) solid var(--glass-border);
+}
+.trust-details code {
+  font-size: var(--type-label);
+}

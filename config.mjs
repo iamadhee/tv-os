@@ -10,7 +10,8 @@ const configRoot = env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
 export const dataDir = path.resolve(env.TV_OS_DATA_DIR || path.join(stateRoot, 'tv-os'));
 export const host = env.TV_OS_HOST || '127.0.0.1';
 export const port = Number(env.TV_OS_PORT ?? 4173);
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('TV_OS_PORT must be between 1 and 65535');
+if (!Number.isInteger(port) || port < 1 || port > 65535)
+  throw new Error('TV_OS_PORT must be between 1 and 65535');
 export const homeUrl = `http://127.0.0.1:${port}`;
 export const remoteUrl = env.TV_OS_REMOTE_URL || '';
 export const bluetoothDevice = env.TV_OS_BLUETOOTH_DEVICE || '';
@@ -22,7 +23,10 @@ function findBrowser() {
   if (env.TV_OS_BROWSER) return env.TV_OS_BROWSER;
   for (const name of ['google-chrome', 'chromium', 'chromium-browser', 'brave-browser']) {
     try {
-      return execFileSync('which', [name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      return execFileSync('which', [name], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
     } catch {
       // Try the next Chromium browser.
     }
@@ -32,10 +36,10 @@ function findBrowser() {
 
 export const browserExecutable = findBrowser();
 
-export function getRemoteKey() {
+export function getRemoteKey(secure = false) {
   if (env.TV_OS_REMOTE_KEY) return env.TV_OS_REMOTE_KEY;
   const dir = path.join(configRoot, 'tv-os');
-  const file = path.join(dir, 'remote-key');
+  const file = path.join(dir, secure ? 'remote-key-https' : 'remote-key');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   try {
     fs.writeFileSync(file, randomBytes(18).toString('base64url') + '\n', { flag: 'wx', mode: 0o600 });

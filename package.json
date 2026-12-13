@@ -1,7 +1,7 @@
 {
   "name": "tv-os",
   "private": true,
-  "version": "2.1.1",
+  "version": "2.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -45,6 +45,7 @@
     "desktop.mjs",
     "desktop-field.py",
     "field.mjs",
+    "https.mjs",
     "config.mjs",
     "server.mjs",
     "dist",

@@ -288,6 +288,7 @@
   --picker-width: min(92vw, 32rem);
   --picker-height: min(54dvh, 32rem);
   --picker-limit: 90dvh;
+  --picker-width-tv: 92vw;
   --phone-edge: clamp(8px, 1.8dvh, 18px);
   --phone-gap: clamp(5px, 1.25dvh, 14px);
   --phone-hit: clamp(42px, 6.2dvh, 56px);
