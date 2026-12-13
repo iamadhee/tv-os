@@ -14,7 +14,9 @@ The remote sends edits as you type. Focus a field, then tap **Keyboard**. The ph
 
 For Spotify, choose **Log in** in the web player or use **Remote settings → Spotify sign-in**. In the separate browser, choose **Continue with Google** if [Google is linked to your Spotify account](https://support.spotify.com/us/article/google-login-help/). For YouTube, use **Remote settings → Google sign-in**. Both options are also available from the user icon on TV Home.
 
-TV OS releases its fullscreen browser and opens a normal browser window using the dedicated TV profile. Complete any browser setup and sign in directly on the computer. Close the sign-in window to bring back TV Home, then open YouTube or the desired service again.
+TV OS releases its fullscreen browser and opens a normal browser window using the dedicated TV profile. Complete any browser setup and sign in directly on the computer. TV Home returns automatically when the Spotify Web Player or Google Account window title appears and stays visible for a few seconds. Reopen your app from Home. If the browser stays open, press **Home** on the remote or close the sign-in window.
+
+Automatic return requires Python 3, PyGObject and AT-SPI on Linux. The helper checks only the window titles of the temporary browser process. It does not read the page, credentials, URLs or cookies. Localized or changed titles may require the Home button.
 
 [Google may reject software-controlled browsers](https://support.google.com/accounts/answer/7675428?hl=en). The sign-in window has no TV debugging connection. TV OS leaves account verification to Google. Use a local keyboard for passwords. Anyone with access to the shared TV profile may be able to use its signed-in services.
 
@@ -45,14 +47,14 @@ Directory entries change. Individual streams may be offline, region-restricted, 
 
 The host needs Linux, Node.js 22.13 or later, and an installed desktop Chromium-family browser. Chrome is the browser used for local verification. Streaming sites handle their own accounts, playback, regional availability, and DRM. Some sites and Chromium builds have different playback support.
 
-For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.1_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
+For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.2_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
 
 For a user installation from a checkout, run the following commands.
 
 ```sh
 npm ci
 npm pack
-npm install --global ./tv-os-2.3.1.tgz
+npm install --global ./tv-os-2.3.2.tgz
 ```
 
 To update, install the new archive and restart the host. Use `npm uninstall --global tv-os` to remove the npm installation. Both uninstall methods preserve user data.

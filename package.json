@@ -1,7 +1,7 @@
 {
   "name": "tv-os",
   "private": true,
-  "version": "2.3.1",
+  "version": "2.3.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -44,6 +44,7 @@
     "browser.mjs",
     "desktop.mjs",
     "desktop-field.py",
+    "sign-in-window.py",
     "field.mjs",
     "https.mjs",
     "setup.mjs",

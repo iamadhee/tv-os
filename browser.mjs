@@ -1,5 +1,6 @@
 import { fieldHint } from './field.mjs';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const KEYS = {
   up: ['ArrowUp', 'ArrowUp', 38],
@@ -262,18 +263,47 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
     });
   }
 
+  // The watcher, a manual close and the phone can race. Only the owner of this
+  // exact session can release the profile and create its replacement window.
+  async function returnHome(session) {
+    if (!session || signingIn !== session) return;
+    const { child, closed, watcher } = session;
+    watcher?.kill();
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM');
+      let timer;
+      try {
+        await Promise.race([
+          closed,
+          new Promise((_, reject) => {
+            timer = setTimeout(
+              () => reject(Error('Close the sign-in window to return to TV Home')),
+              8000,
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    signingIn = null;
+    await start(homeUrl);
+    await show(true);
+  }
+
   const controller = {
     get signingIn() {
       return Boolean(signingIn);
     },
     get signInProvider() {
-      return signingIn;
+      return signingIn?.provider ?? null;
     },
     signIn(provider = 'google') {
       return serial(async () => {
         if (signingIn) return;
         if (!Object.hasOwn(signInUrls, provider)) throw Error('Unknown sign-in provider');
-        signingIn = provider;
+        const session = { provider };
+        signingIn = session;
         try {
           // Release the profile lock before opening an ordinary user-controlled browser.
           if (owned) await owned.shutdown();
@@ -282,15 +312,30 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
             [`--user-data-dir=${profileDir}`, '--new-window', signInUrls[provider]],
             { stdio: 'ignore' },
           );
+          session.child = child;
+          const resume = () =>
+            serial(() => returnHome(session)).catch((error) =>
+              console.error('Return to TV Home:', error.message),
+            );
+          session.closed = new Promise((resolve) =>
+            child.once('exit', () => {
+              resolve();
+              resume();
+            }),
+          );
           await new Promise((resolve, reject) => {
             child.once('error', reject);
             child.once('spawn', resolve);
-            child.once('exit', () => {
-              signingIn = null;
-              this.launch(homeUrl, { focus: true }).catch((error) =>
-                console.error('Return to TV Home:', error.message),
-              );
-            });
+          });
+          // Optional desktop accessibility support. Never attach a debugger to login.
+          const script = fileURLToPath(new URL('./sign-in-window.py', import.meta.url));
+          const watcher = spawn('/usr/bin/python3', [script, String(child.pid), provider], {
+            stdio: 'ignore',
+          });
+          session.watcher = watcher;
+          watcher.once('error', () => {}); // Home and manual close still work without AT-SPI.
+          watcher.once('exit', (code) => {
+            if (code === 0) resume();
           });
         } catch (error) {
           signingIn = null;
@@ -335,9 +380,10 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
       }
     },
 
-    launch(url = homeUrl, { focus = false } = {}) {
+    launch(url = homeUrl, { focus = false, finishSignIn = false } = {}) {
       return serial(async () => {
-        if (signingIn) throw Error('Close the sign-in window to return to TV Home');
+        if (signingIn && finishSignIn && url === homeUrl) return returnHome(signingIn);
+        if (signingIn) throw Error('Press Home to return from sign-in first');
         const targetInfo = await currentTarget();
         if (!targetInfo) {
           if (owned) await owned.shutdown();

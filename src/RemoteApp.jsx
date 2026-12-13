@@ -445,9 +445,9 @@ export default function RemoteApp() {
         </header>
 
         {status?.signingIn ? (
-          <section className="remote-now">
+          <section className="remote-now" role="status">
             <span>{status.signInProvider === 'spotify' ? 'Spotify' : 'Google'} sign-in</span>
-            <strong>Close sign-in window to return</strong>
+            <strong>Tap Home when you’re done</strong>
           </section>
         ) : desktop ? (
           <section className="remote-now" aria-live="polite">

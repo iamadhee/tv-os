@@ -830,7 +830,8 @@ export default function App() {
           </div>
           <p>
             Choose the service you want to use. Finish signing in with a local keyboard in the separate
-            browser window, then close it and reopen the app from Home.
+            browser window. If Home doesn’t reopen automatically, press Home on your remote or close that
+            window.
           </p>
           <div className="cinema-actions">
             {['Google', 'Spotify'].map((name) => (

@@ -31,7 +31,7 @@ esac
   await tv.launch();
   await tv.signIn();
   assert(tv.signingIn);
-  await assert.rejects(tv.launch(), /Close the sign-in/);
+  await assert.rejects(tv.launch(), /Press Home/);
   for (let i = 0; i < 80 && (tv.signingIn || !(await tv.status())); i++)
     await new Promise((r) => setTimeout(r, 100));
   assert.deepEqual(readFileSync(join(dir, 'args'), 'utf8').trim().split('\n'), [

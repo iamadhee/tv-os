@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { browserExecutable } from '../config.mjs';
@@ -232,10 +232,15 @@ try {
     await wait((s) => !s.signingIn && s.tvFullscreen);
     await tv.keyboard.press('Escape');
   }
+  const hold = process.env.TV_OS_DATA_DIR + '/wait-for-home';
+  writeFileSync(hold, '');
   await click('Remote settings');
   await click('Spotify sign-in');
   await wait((s) => s.signInProvider === 'spotify' && !s.tvOpen);
-  await wait((s) => !s.signingIn && s.tvFullscreen);
+  await p.getByText('Tap Home when you’re done').waitFor();
+  await click('Home');
+  await wait((s) => !s.signingIn && s.tvFullscreen && s.currentApp === 'TV Home');
+  unlinkSync(hold);
   const manual = readFileSync(process.env.TV_OS_DATA_DIR + '/manual-window', 'utf8');
   assert.match(manual, /https:\/\/accounts\.spotify\.com\/en\/login/);
   assert.doesNotMatch(manual, /--remote-debugging|--app=/);

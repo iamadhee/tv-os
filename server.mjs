@@ -522,7 +522,8 @@ async function handle(req, res) {
         return sendJson(res, 400, { error: 'Unknown player command' });
       if (['play', 'queue'].includes(action) && (!value?.id || (value.ids && !Array.isArray(value.ids))))
         return sendJson(res, 400, { error: 'Invalid media selection' });
-      if (action === 'play' || action === 'home') await browser.launch();
+      if (action === 'play' || action === 'home')
+        await browser.launch(homeUrl, { finishSignIn: action === 'home' });
       for (let attempt = 0; attempt < 40; attempt++) {
         if (await browser.media(action, value)) return sendJson(res, 200, { ok: true });
         if (action !== 'play' && action !== 'home') break;
@@ -627,6 +628,7 @@ async function handle(req, res) {
       if (!target) return sendJson(res, 400, { error: 'Enter a valid HTTP or HTTPS URL' });
       await browser.launch(body.home === true ? homeUrl : target.href, {
         focus: local && body.focus === true,
+        finishSignIn: body.home === true,
       });
       return sendJson(res, 200, { launched: target.href });
     }

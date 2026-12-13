@@ -23,7 +23,10 @@ cat > "$stage/headless" <<'SH'
 #!/bin/sh
 # The test window only records the public destination. A user completes login in a real browser.
 case "$*" in
-  *--new-window*) printf '%s\n' "$@" > "$TV_OS_DATA_DIR/manual-window"; sleep 2; exit 0;;
+  *--new-window*)
+    printf '%s\n' "$@" > "$TV_OS_DATA_DIR/manual-window"
+    if [ -e "$TV_OS_DATA_DIR/wait-for-home" ]; then exec sleep 45; fi
+    exec sleep 2;;
 esac
 exec "${TV_OS_TEST_BROWSER:-google-chrome}" --headless=new --mute-audio "$@"
 SH
