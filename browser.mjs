@@ -369,10 +369,14 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
         const { bounds } = await browser.send('Browser.getWindowForTarget', {
           targetId: target.targetId,
         });
+        // A navigation can replace the page context while the window remains open.
+        // Failing to query playback must not switch the remote to laptop input.
+        const origin = URL.parse(target.url)?.origin ?? null;
+        const player = origin === homeUrl ? await this.media('status').catch(() => null) : null;
         return {
-          origin: new URL(target.url).origin,
+          origin,
           title: target.title,
-          player: new URL(target.url).origin === homeUrl ? await this.media('status') : null,
+          player,
           fullscreen: bounds.windowState === 'fullscreen',
         };
       } catch {

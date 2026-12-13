@@ -9,6 +9,12 @@ export function fieldHint() {
   if (!el || !(el.matches('input,textarea,[role=textbox],[role=spinbutton]') || el.isContentEditable))
     return null;
   const type = el.type || 'text';
+  if (el.readOnly || el.matches('[aria-readonly=true],[aria-disabled=true],:disabled')) return null;
+  if (
+    el.matches('input') &&
+    !['text', 'password', 'search', 'number', 'tel', 'email', 'url'].includes(type)
+  )
+    return null;
   const numeric =
     type === 'number' || el.matches('[role=spinbutton]') || ['[0-9]*', '\\d*'].includes(el.pattern);
   const mode =
@@ -20,7 +26,11 @@ export function fieldHint() {
   );
   return {
     mode: ['numeric', 'decimal', 'tel', 'email', 'url', 'search'].includes(mode) ? mode : 'text',
-    secret: type === 'password' || el.autocomplete === 'one-time-code',
+    secret:
+      type === 'password' ||
+      /(?:^|\s)(?:one-time-code|current-password|new-password|cc-csc)(?:\s|$)/i.test(
+        el.autocomplete || '',
+      ),
     id: doc.defaultView.performance.timeOrigin + ':' + index,
   };
 }

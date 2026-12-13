@@ -74,7 +74,7 @@ export default function RemoteApp() {
   }
   function targetDesktop(enabled) {
     gesture.current = null;
-    movement.current = { dx: 0, dy: 0, sending: false };
+    movement.current = { jobs: [], sending: false };
     setPadActive(false);
     setDesktop(enabled);
   }
@@ -85,7 +85,7 @@ export default function RemoteApp() {
   const [pendingLaunch, setPendingLaunch] = useState(false);
   const noticeTimer = useRef(null);
   const gesture = useRef(null);
-  const movement = useRef({ dx: 0, dy: 0, sending: false });
+  const movement = useRef({ jobs: [], sending: false });
   const volumeQueue = useRef(Promise.resolve());
 
   useEffect(() => {
@@ -212,7 +212,8 @@ export default function RemoteApp() {
       localStorage.setItem(KEY_STORAGE, credential);
       setKey(credential);
       setStatus(data);
-      if (!data.desktopEnabled) setDesktop(false);
+      setDesktop(false);
+      setPanel(null);
       setConnection('online');
       setPairInput('');
     } catch {
@@ -286,18 +287,33 @@ export default function RemoteApp() {
     });
   }
 
-  async function flushMove() {
+  // Coalesce adjacent motion, but never move a click ahead of its drag.
+  // A failed move invalidates queued clicks because the cursor may be elsewhere.
+  async function pointer(path, body) {
     const buffer = movement.current;
-    if (buffer.sending || Math.hypot(buffer.dx, buffer.dy) < 1) return;
-    const dx = Math.max(-250, Math.min(250, Math.round(buffer.dx)));
-    const dy = Math.max(-250, Math.min(250, Math.round(buffer.dy)));
-    buffer.dx -= dx;
-    buffer.dy -= dy;
+    const tail = buffer.jobs.at(-1);
+    if (path === 'move' && tail?.path === 'move') {
+      tail.body.dx += body.dx;
+      tail.body.dy += body.dy;
+    } else buffer.jobs.push({ path, body });
+    if (buffer.sending) return;
     buffer.sending = true;
-    await command('input/move', { dx, dy }, { quiet: true });
-    if (movement.current !== buffer) return;
+    while (buffer.jobs.length && movement.current === buffer) {
+      const job = buffer.jobs[0];
+      let delta = job.body;
+      if (job.path === 'move') {
+        const dx = Math.max(-250, Math.min(250, Math.round(delta.dx)));
+        const dy = Math.max(-250, Math.min(250, Math.round(delta.dy)));
+        delta.dx -= dx;
+        delta.dy -= dy;
+        if (Math.abs(delta.dx) < 1 && Math.abs(delta.dy) < 1) buffer.jobs.shift();
+        if (!dx && !dy) continue;
+        delta = { dx, dy };
+      } else buffer.jobs.shift();
+      const result = await command('input/' + job.path, delta, { quiet: job.path !== 'click' });
+      if (!result) buffer.jobs.length = 0;
+    }
     buffer.sending = false;
-    if (Math.abs(buffer.dx) >= 1 || Math.abs(buffer.dy) >= 1) flushMove();
   }
 
   function touchStart(event) {
@@ -326,16 +342,14 @@ export default function RemoteApp() {
     if (b) {
       sample.scroll += dy;
       if (Math.abs(sample.scroll) > 18) {
-        command('input/scroll', { dy: Math.round(-sample.scroll / 18) }, { quiet: true });
+        pointer('scroll', { dy: Math.round(-sample.scroll / 18) });
         sample.scroll = 0;
       }
       return;
     }
     if (!sample.moved) return;
     const speed = Math.min(2.8, 1.5 + Math.hypot(dx, dy) * 0.05);
-    movement.current.dx += dx * speed;
-    movement.current.dy += dy * speed;
-    flushMove();
+    pointer('move', { dx: dx * speed, dy: dy * speed });
   }
 
   function touchEnd(event) {
@@ -344,13 +358,26 @@ export default function RemoteApp() {
     gesture.current = null;
     setPadActive(false);
     if (sample && !sample.moved && Date.now() - sample.started < 320) {
-      command('input/click', { button: sample.fingers > 1 ? 'right' : 'left' });
+      pointer('click', { button: sample.fingers > 1 ? 'right' : 'left' });
     }
   }
 
-  const available = connection === 'online' && (desktop || status?.tvOpen);
-  const pointerAvailable =
-    connection === 'online' && (status?.desktopEnabled ? Boolean(key) : status?.tvOpen);
+  const connected = connection === 'online';
+  const available = connected && (desktop || status?.tvOpen);
+  const pointerAvailable = connected && (status?.desktopEnabled ? Boolean(key) : status?.tvOpen);
+  useEffect(() => {
+    function cancel() {
+      gesture.current = null;
+      movement.current = { jobs: [], sending: false };
+      setPadActive(false);
+    }
+    if (!pointerAvailable || mode !== 'trackpad') cancel();
+    document.addEventListener('visibilitychange', cancel);
+    return () => {
+      document.removeEventListener('visibilitychange', cancel);
+      movement.current = { jobs: [], sending: false };
+    };
+  }, [pointerAvailable, mode, key]);
   const connectionText = {
     online: status?.signingIn
       ? 'Signing in'
@@ -456,6 +483,7 @@ export default function RemoteApp() {
             {player.duration > 0 && (
               <input
                 aria-label="Seek"
+                disabled={!connected}
                 type="range"
                 min="0"
                 max={player.duration}
@@ -465,18 +493,30 @@ export default function RemoteApp() {
             )}
             {player.kind === 'Music' && (
               <>
-                <button aria-pressed={player.shuffle} onClick={() => media('shuffle')}>
+                <button
+                  disabled={!connected}
+                  aria-pressed={player.shuffle}
+                  onClick={() => media('shuffle')}
+                >
                   <Shuffle size="var(--icon-small)" />
                   Shuffle
                 </button>
-                <button aria-pressed={player.repeat} onClick={() => media('repeat')}>
+                <button
+                  disabled={!connected}
+                  aria-pressed={player.repeat}
+                  onClick={() => media('repeat')}
+                >
                   <Repeat size="var(--icon-small)" />
                   Repeat
                 </button>
               </>
             )}
-            {player.state === 'Unavailable' && <button onClick={() => media('retry')}>Retry</button>}
-            <button onClick={() => media('stop')}>
+            {player.state === 'Unavailable' && (
+              <button disabled={!connected} onClick={() => media('retry')}>
+                Retry
+              </button>
+            )}
+            <button disabled={!connected} onClick={() => media('stop')}>
               <Square size="var(--icon-small)" />
               Stop
             </button>
@@ -564,13 +604,16 @@ export default function RemoteApp() {
                   )
                     return;
                   gesture.current.moved ||= Boolean(event.movementX || event.movementY);
-                  movement.current.dx += event.movementX * 2;
-                  movement.current.dy += event.movementY * 2;
-                  flushMove();
+                  pointer('move', { dx: event.movementX * 2, dy: event.movementY * 2 });
+                }}
+                onPointerCancel={(event) => {
+                  if (event.pointerType === 'touch') return;
+                  gesture.current = null;
+                  setPadActive(false);
                 }}
                 onPointerUp={(event) => {
                   if (event.pointerType === 'touch' || !gesture.current) return;
-                  if (!gesture.current.moved) command('input/click', { button: 'left' });
+                  if (!gesture.current.moved) pointer('click', { button: 'left' });
                   gesture.current = null;
                   setPadActive(false);
                 }}
@@ -622,14 +665,14 @@ export default function RemoteApp() {
         <section className="remote-volume" aria-label="System audio">
           <button
             onClick={() => audio('volume', { delta: -5 })}
-            disabled={status?.volume == null}
+            disabled={!connected || status?.volume == null}
             aria-label="Volume down"
           >
             <Minus size="var(--icon-large)" />
           </button>
           <button
             onClick={() => audio('mute', {})}
-            disabled={status?.volume == null}
+            disabled={!connected || status?.volume == null}
             aria-label={
               status?.muted
                 ? 'Volume, unmute'
@@ -649,7 +692,7 @@ export default function RemoteApp() {
           </button>
           <button
             onClick={() => audio('volume', { delta: 5 })}
-            disabled={status?.volume == null}
+            disabled={!connected || status?.volume == null}
             aria-label="Volume up"
           >
             <Plus size="var(--icon-large)" />
@@ -785,7 +828,7 @@ export default function RemoteApp() {
               {['Google', 'Spotify'].map((name) => (
                 <button
                   key={name}
-                  disabled={status?.signingIn}
+                  disabled={!connected || status?.signingIn}
                   onClick={async () => {
                     if (await command('sign-in', { provider: name.toLowerCase() })) {
                       setPanel(null);
@@ -809,6 +852,7 @@ export default function RemoteApp() {
               </button>
               {status?.tvOpen && (
                 <button
+                  disabled={!connected}
                   onClick={() => {
                     sendKey('close');
                     setPanel(null);
@@ -821,6 +865,7 @@ export default function RemoteApp() {
               {status?.bluetoothName && (
                 <button
                   className="remote-bluetooth"
+                  disabled={!connected}
                   onClick={() =>
                     audio('bluetooth', {
                       action: status.bluetoothConnected ? 'disconnect' : 'connect',
@@ -839,6 +884,7 @@ export default function RemoteApp() {
                 ].map(([action, label, Icon]) => (
                   <button
                     key={action}
+                    disabled={!connected}
                     onClick={async () => {
                       if (!window.confirm(`${label} the TV host?`)) return;
                       if (await command('power', { action })) setPanel(null);

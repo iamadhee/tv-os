@@ -34,6 +34,9 @@ test('TV remote input stays in its own Chromium app', { timeout: 30000 }, async 
       <input autofocus>
       <input type="number" style="display:none">
       <input type="password" style="display:none">
+      <input type="range" style="display:none">
+      <input readonly style="display:none">
+      <input autocomplete="section-login one-time-code" style="display:none">
       <script>document.addEventListener("keydown", event=>{
         const next=event.key==='Tab' && event.target.nextElementSibling;
         if(next?.tagName==='INPUT'){event.preventDefault();next.style.display='block';next.focus()}
@@ -79,6 +82,12 @@ test('TV remote input stays in its own Chromium app', { timeout: 30000 }, async 
     await tv.key('tab');
     assert.equal((await tv.field()).secret, true);
     assert.deepEqual(Object.keys(await tv.field()).sort(), ['id', 'mode', 'secret']);
+    await tv.key('tab');
+    assert.equal(await tv.field(), null, 'A seek slider is not a text field');
+    await tv.key('tab');
+    assert.equal(await tv.field(), null, 'A read-only input cannot accept typing');
+    await tv.key('tab');
+    assert.equal((await tv.field()).secret, true, 'Mask grouped verification codes');
     assert.deepEqual(
       [...observed].filter((event) => event.startsWith('other:')),
       ['other:ready'],

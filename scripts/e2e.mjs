@@ -38,6 +38,20 @@ const wait = async (fn) => {
   throw Error(JSON.stringify(await api('status')));
 };
 try {
+  await p.goto(phone + '/remote');
+  await p.getByLabel('Pairing key').fill('incorrect');
+  await click('Pair remote');
+  await p.getByRole('alert').waitFor();
+  await p.setViewportSize({ width: 568, height: 320 });
+  assert(
+    await p.evaluate(
+      () =>
+        document.documentElement.scrollHeight <= innerHeight &&
+        document.querySelector('.remote-pair button').getBoundingClientRect().bottom <= innerHeight,
+    ),
+    'Retry pairing without scrolling in landscape',
+  );
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(phone + '/remote#key=' + (await api('pairing')).key);
   const unauthorized = await fetch(base + 'input/move', {
     method: 'POST',
@@ -69,6 +83,11 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   await p.context().setOffline(true);
   await p.getByText('Reconnecting…', { exact: true }).waitFor();
+  assert(await button('Volume up').isDisabled());
+  await click('Remote settings');
+  assert(await button('Google sign-in').isDisabled());
+  assert(await button('Reconnect').isEnabled());
+  await click('Close');
   await p.context().setOffline(false);
   await p.getByText('TV window closed', { exact: true }).waitFor();
   await click('Trackpad');
@@ -90,6 +109,34 @@ try {
   assert(count >= 2);
   await p.waitForTimeout(250);
   assert.equal(repeats(), count);
+  // Simulate the desktop changing focus while Tab's HTTP reply is still in flight.
+  // The next characters belong to the new field, even if a field poll runs first.
+  let field = { mode: 'numeric', id: 'number' };
+  const hints = '**/api/input/field?desktop';
+  await p.route(hints, (route) => route.fulfill({ json: field }));
+  await click('Keyboard');
+  await p.waitForFunction(() => document.activeElement?.inputMode === 'numeric');
+  await p.route(
+    '**/api/input/key',
+    async (route) => {
+      assert.equal(route.request().postDataJSON().key, 'tab');
+      field = { mode: 'email', id: 'address' };
+      await p.waitForTimeout(1250);
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await click('Tab');
+  const address = p.getByLabel('Type on laptop');
+  assert.equal(await address.getAttribute('type'), 'password');
+  await address.fill('me@example.org');
+  await p.waitForFunction(() => document.activeElement?.inputMode === 'email');
+  assert.equal(await address.inputValue(), 'me@example.org');
+  await click('Close');
+  await p.locator('dialog.keyboard').waitFor({ state: 'hidden' });
+  assert(readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8').includes('me@example.org'));
+  await p.unroute(hints);
+  console.log('Landscape pairing, reconnect controls and delayed Tab typing passed');
   await click('Keyboard');
   // Account for the part of the screen taken up by the phone's software keyboard.
   for (const [width, height, room] of [
@@ -177,6 +224,56 @@ try {
   await Promise.all([p.waitForResponse((r) => r.url().endsWith('/input/click') && r.ok()), pad.tap()]);
   assert.equal(readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8').split('click 0xC0').length, 3);
   console.log('paired, fullscreen and same system pointer with TV open');
+  // Delay the first movement so a tap arrives while more motion is queued.
+  const cdp = await p.context().newCDPSession(p);
+  const box = await pad.boundingBox();
+  const touch = (event, ...points) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type: 'touch' + event,
+      touchPoints: points.map(([x, y], id) => ({ x: box.x + x, y: box.y + y, id })),
+    });
+  const gestures = [];
+  const route = /\/api\/input\/(move|click|scroll)$/;
+  let failMove = false;
+  await p.route(route, async (r) => {
+    const body = r.request().postDataJSON();
+    if ('dx' in body) {
+      await p.waitForTimeout(260);
+      if (failMove) return r.fulfill({ status: 503, json: { error: 'Cursor unavailable' } });
+    }
+    gestures.push(body.button || ('dx' in body ? 'move' : 'scroll'));
+    await r.fulfill({ json: { ok: true } });
+  });
+  async function moveThenTap() {
+    await touch('Start', [30, 40]);
+    await touch('Move', [50, 40]);
+    await touch('Move', [90, 50]);
+    await touch('End');
+    await pad.tap();
+  }
+  const clickComplete = p.waitForResponse((r) => r.url().endsWith('/input/click'));
+  await moveThenTap();
+  await clickComplete;
+  assert.equal(gestures.at(-1), 'left');
+  assert(gestures.length >= 2 && gestures.slice(0, -1).every((value) => value === 'move'));
+  gestures.length = 0;
+  failMove = true;
+  await moveThenTap();
+  await p.getByText('Cursor unavailable', { exact: true }).waitFor();
+  await touch('Start', [50, 60], [90, 60]);
+  await touch('End');
+  await touch('Start', [50, 60], [90, 60]);
+  const scrollComplete = p.waitForResponse((r) => r.url().endsWith('/input/scroll'));
+  await touch('Move', [50, 120], [90, 120]);
+  await touch('End');
+  await scrollComplete;
+  await touch('Start', [40, 60]);
+  await touch('Cancel');
+  await p.waitForTimeout(150);
+  assert.deepEqual(gestures, ['right', 'scroll']);
+  await p.unroute(route);
+  await cdp.detach();
+  console.log('Trackpad order, failed movement, right-click, scrolling and cancellation passed');
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const tv = await b.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
   tv.on('pageerror', (e) => errors.push(e.message));

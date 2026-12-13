@@ -39,6 +39,10 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
   const input = useRef();
   const pending = useRef(null);
   const failed = useRef(false);
+  // A Tab can move focus before its HTTP acknowledgement arrives. Ignore hints
+  // from the old field and keep edits queued behind that deliberate focus move.
+  const focusMove = useRef(null);
+  const [focusRevision, setFocusRevision] = useState(0);
   React.useLayoutEffect(() => {
     input.current?.focus({ preventScroll: true });
   }, []);
@@ -79,7 +83,7 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
     async function update() {
       try {
         const hint = await request('input/field' + (desktop ? '?desktop' : ''));
-        if (stopped) return;
+        if (stopped || focusMove.current) return;
         const id = hint?.id ?? null;
         if (previous !== undefined && previous !== id) {
           // A TV Home search field may receive focus on the first keystroke.
@@ -96,7 +100,7 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
       } catch {
         /* Keep the selected layout while a field check is in flight. */
       }
-      if (!stopped) timer = setTimeout(update, desktop ? 900 : 450);
+      if (!stopped && !focusMove.current) timer = setTimeout(update, desktop ? 900 : 450);
     }
     if (online) update();
     else {
@@ -107,9 +111,15 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
     return () => {
       stopped = true;
       clearTimeout(timer);
-      version.current++;
     };
-  }, [desktop, request, online, home]);
+  }, [desktop, request, online, home, focusRevision]);
+  useEffect(
+    () => () => {
+      version.current++;
+      focusMove.current = null;
+    },
+    [desktop, request, online, home],
+  );
 
   // Don't unmount or retarget the phone keyboard while the last edits are in flight.
   function finish(next) {
@@ -139,6 +149,11 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
       return;
     }
     const job = { path, body };
+    if (path === 'key' && body.key === 'tab') {
+      focusMove.current = job;
+      setField(null);
+      setOverride('');
+    }
     pending.current = job;
     setSending(true);
     const sent = queue.current.then(async () => {
@@ -157,6 +172,11 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
             : err.message || 'Typing interrupted',
         );
         clear();
+      } finally {
+        if (focusMove.current && (focusMove.current === job || failed.current)) {
+          focusMove.current = null;
+          setFocusRevision((value) => value + 1);
+        }
       }
     });
     queue.current = sent;

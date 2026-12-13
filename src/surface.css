@@ -1130,3 +1130,25 @@ body:has(.remote-shell) {
     height: var(--icon-small);
   }
 }
+
+/* Keep pairing and any retry message together on a rotated phone. */
+@media (orientation: landscape) and (max-height: 550px) {
+  .remote-stage:has(.remote-pair) {
+    display: grid;
+    align-items: center;
+  }
+  .remote-pair {
+    margin-top: 0;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+  }
+  .remote-pair .remote-mark {
+    display: none;
+  }
+  .remote-pair h1 {
+    font-size: var(--type-title);
+  }
+  .remote-pair p {
+    font-size: var(--type-label);
+  }
+}
