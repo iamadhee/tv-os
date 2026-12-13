@@ -1,0 +1,57 @@
+{
+  "name": "tv-os",
+  "private": true,
+  "version": "2.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "start": "node bin/tv-os.mjs serve",
+    "prepack": "npm run build",
+    "test": "node --test",
+    "deb": "bash scripts/deb.sh",
+    "sandbox": "npm run build && TV_OS_DATA_DIR=$PWD/.dev/state XDG_CONFIG_HOME=$PWD/.dev/config TV_OS_PORT=44173 node bin/tv-os.mjs serve",
+    "check": "node --check server.mjs && node --check browser.mjs && node --check media.mjs && npm test",
+    "e2e": "bash scripts/e2e.sh"
+  },
+  "devDependencies": {
+    "@fontsource-variable/google-sans-flex": "^5.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "hls.js": "^1.7.5",
+    "lucide-react": "^0.468.0",
+    "playwright-core": "^1.66.0",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.2",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.0.5"
+  },
+  "description": "A fullscreen Linux TV launcher with a phone remote scoped to the TV browser window",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "os": [
+    "linux"
+  ],
+  "bin": {
+    "tv-os": "bin/tv-os.mjs"
+  },
+  "files": [
+    "bin",
+    "browser.mjs",
+    "config.mjs",
+    "server.mjs",
+    "dist",
+    "src/apps.js",
+    "docs",
+    "media.mjs",
+    "CONTRIBUTING.md",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  }
+}

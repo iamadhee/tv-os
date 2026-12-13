@@ -1,0 +1,146 @@
+export const DEFAULT_APPS = [
+  {
+    id: 'jiohotstar',
+    name: 'JioHotstar',
+    tagline: 'Live sports, Indian originals & blockbuster movies',
+    url: 'https://www.hotstar.com/in',
+    accent: 'var(--accent-blue)',
+    badge: 'Live & Movies',
+    mark: 'JH',
+  },
+  {
+    id: 'youtube',
+    name: 'YouTube',
+    tagline: 'Creators, live streams, music videos & documentaries',
+    url: 'https://www.youtube.com',
+    accent: 'var(--accent-red)',
+    badge: 'Video',
+    mark: 'YT',
+  },
+  {
+    id: 'netflix',
+    name: 'Netflix',
+    tagline: 'Series, films, stand-up specials & global hits',
+    url: 'https://www.netflix.com',
+    accent: 'var(--accent-red)',
+    badge: 'Cinema',
+    mark: 'N',
+  },
+  {
+    id: 'primevideo',
+    name: 'Prime Video',
+    tagline: 'Amazon Originals, movies & rentals in HD',
+    url: 'https://www.primevideo.com',
+    accent: 'var(--accent-sky)',
+    badge: 'Originals',
+    mark: 'PV',
+  },
+  {
+    id: 'spotify',
+    name: 'Spotify',
+    tagline: 'Playlists, albums & podcasts',
+    url: 'https://open.spotify.com',
+    accent: 'var(--accent-green)',
+    badge: 'Music',
+    mark: 'SP',
+  },
+  {
+    id: 'sonyliv',
+    name: 'SonyLIV',
+    tagline: 'Live sports, Indian dramas & Sony Originals',
+    url: 'https://www.sonyliv.com',
+    accent: 'var(--accent-gold)',
+    badge: 'Live & Shows',
+    mark: 'SL',
+  },
+  {
+    id: 'zee5',
+    name: 'ZEE5',
+    tagline: 'Regional films, web series & live TV',
+    url: 'https://www.zee5.com',
+    accent: 'var(--accent-purple)',
+    badge: 'Shows',
+    mark: 'Z5',
+  },
+];
+
+export const QUICK_ADD_CATALOG = [
+  {
+    id: 'appletv',
+    name: 'Apple TV+',
+    tagline: 'Award-winning Apple Originals & films',
+    url: 'https://tv.apple.com',
+    accent: 'var(--accent-silver)',
+    badge: 'Originals',
+    mark: 'TV+',
+  },
+  {
+    id: 'crunchyroll',
+    name: 'Crunchyroll',
+    tagline: 'Anime simulcasts, movies & classics',
+    url: 'https://www.crunchyroll.com',
+    accent: 'var(--accent-orange)',
+    badge: 'Anime',
+    mark: 'CR',
+  },
+  {
+    id: 'twitch',
+    name: 'Twitch',
+    tagline: 'Live gaming, esports & creator streams',
+    url: 'https://www.twitch.tv',
+    accent: 'var(--accent-purple)',
+    badge: 'Live',
+    mark: 'TW',
+  },
+];
+
+export const ACCENT_PRESETS = [
+  {
+    accent: 'var(--accent-blue)',
+  },
+  {
+    accent: 'var(--accent-red)',
+  },
+  {
+    accent: 'var(--accent-green)',
+  },
+  {
+    accent: 'var(--accent-purple)',
+  },
+  {
+    accent: 'var(--accent-gold)',
+  },
+];
+
+export const STORE = [
+  ...DEFAULT_APPS,
+  ...QUICK_ADD_CATALOG,
+  ...[
+    ['plex', 'Plex', 'Watch', 'app.plex.tv'],
+    ['pluto', 'Pluto TV', 'Live', 'pluto.tv'],
+    ['tubi', 'Tubi', 'Watch', 'tubitv.com'],
+    ['disneyplus', 'Disney+', 'Watch', 'www.disneyplus.com'],
+    ['vimeo', 'Vimeo', 'Watch', 'vimeo.com'],
+    ['ytmusic', 'YouTube Music', 'Music', 'music.youtube.com'],
+    ['soundcloud', 'SoundCloud', 'Music', 'soundcloud.com'],
+    ['bandcamp', 'Bandcamp', 'Music', 'bandcamp.com'],
+    ['audius', 'Audius', 'Music', 'audius.co'],
+    ['radio-garden', 'Radio Garden', 'Radio', 'radio.garden'],
+    ['mixcloud', 'Mixcloud', 'Radio', 'www.mixcloud.com'],
+    ['archive', 'Internet Archive', 'Explore', 'archive.org'],
+    ['ted', 'TED', 'Explore', 'www.ted.com'],
+    ['nasa', 'NASA+', 'Explore', 'plus.nasa.gov'],
+    ['arte', 'ARTE', 'Watch', 'www.arte.tv'],
+    ['bbc', 'BBC iPlayer', 'Watch', 'www.bbc.co.uk/iplayer'],
+    ['aljazeera', 'Al Jazeera', 'Live', 'www.aljazeera.com/live'],
+    ['nhk', 'NHK World', 'Live', 'www3.nhk.or.jp/nhkworld/'],
+  ].map(([id, name, badge, site], i) => ({
+    id,
+    name,
+    badge,
+    url: 'https://' + site,
+    tagline: site,
+    mark: name.slice(0, 2).toUpperCase(),
+    ...ACCENT_PRESETS[i % ACCENT_PRESETS.length],
+  })),
+];

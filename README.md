@@ -1,0 +1,91 @@
+# TV OS
+
+TV OS turns a Linux desktop with a TV attached into a big-screen launcher for websites. Your phone runs a paired remote in its browser. TV Home and the websites you open share a standalone fullscreen Chromium app window.
+
+The remote targets that specific browser window. D-pad commands, live typing, and trackpad gestures can reach it while an unrelated desktop app has focus. TV OS does not need a desktop-wide keyboard or mouse injector, elevated privileges, or a separate desktop session.
+
+## Watch and listen
+
+Choose **Live TV**, **Radio**, or **Music** to browse free streams. Home search covers installed web apps, directory titles, artists and local media. Pick a featured country for your Home shelves. Save a favourite with the heart. Use the queue button to add an item during playback. The player can collapse while browsing. Opening a third-party web app leaves the built-in player.
+
+The app store installs website shortcuts on TV Home. Manage custom websites in **Apps**. Streaming accounts and availability depend on the service.
+
+| Source | Coverage |
+| --- | --- |
+| [IPTV-org](https://github.com/iptv-org/iptv) | Public directory of HTTPS HLS channels and feed languages |
+| [Radio Browser](https://www.radio-browser.info/) | Popular HTTPS radio streams that passed the directory check |
+| [Audius](https://audius.co/) | Up to 100 trending tracks marked streamable and ungated |
+| Personal media | Browser-compatible files, local M3U lists and XMLTV programme data |
+
+Directory entries change. Individual streams may be offline, region-restricted, or incompatible with browser playback. Now and next listings require a matching XMLTV guide. Favourites, history and playback positions use SQLite on the host. The browser retrieves streams and images directly from their publishers.
+
+## Install
+
+The host needs Linux, Node.js 22.13 or later, and an installed desktop Chromium-family browser. Chrome is the browser used for local verification. Streaming sites handle their own accounts, playback, regional availability, and DRM. Some sites and Chromium builds have different playback support.
+
+For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.1.0_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
+
+For a user installation from a checkout, run the following commands.
+
+```sh
+npm ci
+npm pack
+npm install --global ./tv-os-2.1.0.tgz
+```
+
+To update, install the new archive and restart the host. Use `npm uninstall --global tv-os` to remove the npm installation. Both uninstall methods preserve user data.
+
+Run the host as your desktop user from the graphical session.
+
+```sh
+tv-os serve --lan
+```
+
+In a second terminal, run:
+
+```sh
+tv-os open
+```
+
+Choose **Phone remote** on TV Home and scan the QR code from a phone on the same network. The app list syncs from TV Home. You can also paste any HTTP or HTTPS link into the remote's **Apps** panel. Use **Home** to go back to the launcher.
+
+For local-only operation, use `tv-os serve` without `--lan`. The host then listens on loopback. A phone cannot pair until you enable LAN listening. On a multi-interface host, set `TV_OS_REMOTE_URL` if the automatically selected IPv4 address is unreachable from your phone.
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `TV_OS_HOST` | `127.0.0.1` | Listen address. `--lan` listens on all IPv4 interfaces. Keep loopback reachable for the TV browser and CLI. |
+| `TV_OS_WINDOW_POSITION` | Unset | Initial browser coordinates such as `1920,0`. Some Wayland compositors assign the display themselves. |
+| `TV_OS_MEDIA_DIR` | Unset | Folder of playable media to share with paired devices. |
+| `TV_OS_M3U` | Unset | Path to a local extended M3U file with absolute HTTP or HTTPS stream URLs. |
+| `TV_OS_XMLTV` | Unset | Path to an uncompressed XMLTV file. Match channel IDs to M3U tvg-id values. |
+| `TV_OS_OFFLINE` | `0` | Set to `1` to skip remote directory downloads. |
+| `TV_OS_PORT` | `4173` | Host port. Use the same value for `tv-os serve` and `tv-os open`. |
+| `TV_OS_REMOTE_URL` | First available LAN IPv4 address and `/remote` | Override the address advertised in the pairing dialog. Include `/remote`. |
+| `TV_OS_DATA_DIR` | `${XDG_STATE_HOME:-~/.local/state}/tv-os` | App list and dedicated streaming browser profile. |
+| `TV_OS_BROWSER` | First installed Chrome, Chromium, or Brave | Absolute browser executable path or command name. |
+| `TV_OS_REMOTE_KEY` | Random key in `${XDG_CONFIG_HOME:-~/.config}/tv-os/remote-key` | Override the shared remote key. Remove the generated file and restart the host to revoke existing pairings. |
+| `TV_OS_BLUETOOTH_DEVICE` | Unset | Optional previously paired audio device address. Uses `bluetoothctl`. |
+| `TV_OS_BLUETOOTH_NAME` | `Bluetooth audio` | Display name for that audio device. |
+| `TV_OS_ENABLE_POWER` | `0` | Set to `1` to expose suspend, restart, and shutdown through the paired remote. Uses host `systemctl` permissions. |
+
+Volume and mute use PipeWire's `wpctl` on the host. The browser profile persists across restarts and has its own streaming logins. For a pre-package installation, copy its `data/apps.json` to the configured data directory before launching. Desktop startup examples are in [docs/desktop.md](docs/desktop.md).
+
+The plain HTTP remote is intended for a trusted local network. The pairing key is a shared bearer credential and is sent over that connection. Use a correctly configured HTTPS endpoint for encrypted transport. Do not forward the LAN port to the public Internet. A reverse proxy should keep the public Host and Origin information when forwarding requests.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the isolated sandbox and automated package checks.
+
+```sh
+npm ci
+npm run build
+npm test
+npm start
+node bin/tv-os.mjs open
+```
+
+React renders the TV and remote. The Node host serves the built frontend and handles pairing, the app list, display commands, and optional system integrations. A private Chrome DevTools Protocol pipe connects the host to the TV browser. It uses a single owned page target for navigation and for keyboard and pointer input. No browser debug network port is required.
+
+See [docs/project-scope.md](docs/project-scope.md) for the product gap and the release criteria. Original code is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for third-party credits.

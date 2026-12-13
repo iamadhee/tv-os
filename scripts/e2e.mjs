@@ -1,0 +1,126 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { browserExecutable } from '../config.mjs';
+const base = 'http://127.0.0.1:' + process.env.TV_OS_PORT + '/api/';
+const api = async (route, body) => {
+  const r = await fetch(
+    base + route,
+    body
+      ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+      : {},
+  );
+  const data = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(data.error));
+  return data;
+};
+const phone = 'http://127.0.0.2:' + process.env.TV_OS_PORT;
+assert.equal((await fetch(phone + '/api/status')).status, 401);
+const b = await chromium.launch({ executablePath: browserExecutable, args: ['--mute-audio'] });
+const p = await b.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+p.setDefaultTimeout(22000);
+const errors = [];
+p.on('pageerror', (e) => errors.push(e.message));
+const button = (name) => p.getByRole('button', { name, exact: true }).last();
+const click = (name) => button(name).click();
+const wait = async (fn) => {
+  for (let i = 0; i < 40; i++) {
+    const state = await api('status');
+    if (fn(state)) return state;
+    await new Promise((resolve) => setTimeout(resolve, 450));
+  }
+  throw Error(JSON.stringify(await api('status')));
+};
+try {
+  await p.goto(phone + '/remote#key=' + (await api('pairing')).key);
+  await click('Home');
+  await wait((s) => s.tvFullscreen);
+  console.log('paired, fullscreen');
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const tv = await b.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  tv.on('pageerror', (e) => errors.push(e.message));
+  await tv.addInitScript(() => localStorage.setItem('tv-onboarded', '1'));
+  await tv.goto(new URL(base).origin, { waitUntil: 'domcontentloaded' });
+  await tv.getByRole('button', { name: 'Next feature' }).click();
+  await tv.getByText('Trending on Audius', { exact: true }).waitFor();
+  assert.equal(
+    await tv
+      .locator('.scene')
+      .first()
+      .evaluate((el) => getComputedStyle(el).transitionDuration),
+    '0s',
+  );
+  const tiles = tv.locator('.app-rail .app-logo');
+  await tiles.first().focus();
+  await tv.keyboard.press('ArrowRight');
+  assert(await tiles.nth(1).evaluate((el) => el === document.activeElement));
+  const marks = tv.locator('.app-rail img');
+  assert((await marks.count()) > 0);
+  await marks.evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+  assert(
+    await marks.evaluateAll((images) =>
+      images.every((i) => i.width === images[0].width && i.height === i.width),
+    ),
+  );
+  assert(await tv.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await tv.close();
+  console.log('phone and TV layout, artwork, directional focus and reduced motion passed');
+  await click('Store');
+
+  await click('Install Plex');
+  assert((await api('apps')).apps.some((a) => a.id === 'plex'));
+  await click('Remove Plex');
+  assert(!(await api('apps')).apps.some((a) => a.id === 'plex'));
+  console.log('install and remove passed');
+  await click('Live TV');
+  await p.getByText('Demo show', { exact: true }).waitFor();
+  if (process.env.TV_OS_OFFLINE === '1') {
+    await click('Play Example');
+    await wait((s) => s.player?.state === 'Unavailable');
+    await click('Stop');
+    await wait((s) => !s.player);
+    console.log('broken stream error and recovery passed');
+  }
+  await click('Library');
+  await click('Favourite Test');
+  await click('Play Test');
+  await wait((s) => s.player?.time > 0);
+  await p.waitForTimeout(700);
+  await click('Play or pause');
+  await wait((s) => s.player?.state === 'Paused');
+  await api('player', { action: 'seek', value: 30 });
+  await wait((s) => s.player?.time >= 29);
+  await click('Stop');
+  await wait((s) => !s.player);
+  assert((await api('library')).some((a) => a.liked));
+  console.log('local audio, pause, seek, favourites, stop passed');
+  if (process.env.TV_OS_OFFLINE !== '1')
+    for (const [section, source] of [
+      ['Live TV', 'tv'],
+      ['Radio', 'radio'],
+      ['Music', 'music'],
+    ]) {
+      const items = await api('catalog/' + source);
+      console.log(section, items.length);
+      await click(section);
+      if (source === 'tv') await p.getByText('Demo show', { exact: true }).waitFor();
+      await click('Play ' + items[0].name);
+      const s = await wait((s) => s.player?.state === 'Playing' && s.player.kind === section);
+      console.log('playing', s.player.name);
+      if (source === 'tv') {
+        await api('player', { action: 'next' });
+        await wait((s) => s.player?.state === 'Playing' && s.player.name === items[1].name);
+        console.log('channel switch passed', items[1].name);
+      }
+      await p.waitForTimeout(3100);
+      await click('Stop');
+    }
+  await api('input/key', { key: 'close' });
+  await wait((s) => !s.tvOpen);
+  await click('Home');
+  await wait((s) => s.tvOpen);
+  await api('input/key', { key: 'close' });
+  assert.deepEqual(errors, []);
+  console.log('reopen passed');
+} finally {
+  await b.close();
+}

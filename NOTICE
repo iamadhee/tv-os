@@ -1,0 +1,8 @@
+TV OS
+Copyright 2026 TV OS contributors
+
+Original TV OS code is licensed under Apache-2.0.
+Third-party libraries retain their own licenses. The build includes their license
+texts in dist/third-party.txt. Streaming service names, artwork, logos and media
+belong to their respective owners. TV OS is an independent launcher.
+The directories use IPTV-org, Radio Browser and Audius.
