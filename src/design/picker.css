@@ -1,0 +1,87 @@
+.picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker svg,
+.picker-sheet svg {
+  flex: none;
+}
+dialog.picker-sheet {
+  margin: auto;
+  padding: 0;
+  width: var(--picker-width);
+  max-height: var(--picker-limit);
+  border: var(--line) solid var(--glass-border);
+  color: var(--text-primary);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  animation: rise var(--motion-focus) var(--ease);
+}
+.picker-sheet::backdrop {
+  background: var(--veil-dark);
+  backdrop-filter: var(--dialog-open-backdrop-filter);
+}
+.picker-sheet .dialog-body {
+  padding: var(--space-lg);
+}
+.picker-sheet header,
+.picker-sheet button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  position: static;
+}
+.picker-sheet header {
+  margin-bottom: var(--space-sm);
+}
+.picker-sheet h2 {
+  margin: 0;
+  font-size: var(--type-title);
+}
+.picker-sheet button,
+.picker-sheet input {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  min-height: var(--control-height);
+  border: 0;
+  padding-inline: var(--space-md);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-body);
+}
+.picker-sheet input {
+  width: 100%;
+  margin-bottom: var(--space-sm);
+}
+.picker-sheet [role='listbox'] {
+  max-height: var(--picker-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-sm);
+  display: grid;
+  gap: var(--space-xs);
+}
+.picker-sheet button[role='option'] {
+  border-radius: var(--radius-control);
+  width: 100%;
+  text-align: left;
+  background: transparent;
+}
+.picker-sheet button[role='option']:hover {
+  background: var(--surface-hover);
+}
+.picker-sheet button[aria-selected='true'] {
+  background: var(--action-soft);
+  color: var(--on-action);
+}
+.picker-sheet button[role='option']:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--space-hairline);
+}

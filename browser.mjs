@@ -1,3 +1,4 @@
+import { fieldHint } from './field.mjs';
 import { spawn } from 'node:child_process';
 
 const KEYS = {
@@ -222,6 +223,16 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
         returnByValue: true,
       });
       return response.result.value;
+    },
+
+    async field() {
+      if (!page || !browser) return null;
+      const response = await sendPage('Runtime.evaluate', {
+        expression: '(' + fieldHint.toString() + ')()',
+        returnByValue: true,
+        timeout: 500,
+      });
+      return response.result.value ?? null;
     },
 
     async status() {

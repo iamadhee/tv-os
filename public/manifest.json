@@ -3,8 +3,8 @@
   "short_name": "TV Remote",
   "description": "Phone remote for the TV OS browser window",
   "start_url": "/remote",
-  "scope": "/",
-  "display": "standalone",
+  "scope": "/remote",
+  "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#0b0d11",
   "theme_color": "#0b0d11",
@@ -19,7 +19,7 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     },
     {
       "src": "/tv-remote-icon.svg",

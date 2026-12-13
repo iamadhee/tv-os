@@ -13,7 +13,9 @@ test('TV remote input stays in its own Chromium app', { timeout: 30000 }, async 
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const executable = join(dir, 'headless-chromium');
-  await writeFile(executable, '#!/bin/sh\nexec "$TV_OS_TEST_BROWSER" --headless=new "$@"\n', { mode: 0o700 });
+  await writeFile(executable, '#!/bin/sh\nexec "$TV_OS_TEST_BROWSER" --headless=new "$@"\n', {
+    mode: 0o700,
+  });
   process.env.TV_OS_TEST_BROWSER = browserExecutable;
 
   const observed = new Set();
@@ -30,6 +32,12 @@ test('TV remote input stays in its own Chromium app', { timeout: 30000 }, async 
     response.end(`<title>${name}</title>
       <style>input{position:absolute;inset:20%;width:60%;height:60%}</style>
       <input autofocus>
+      <input type="number" style="display:none">
+      <input type="password" style="display:none">
+      <script>document.addEventListener("keydown", event=>{
+        const next=event.key==='Tab' && event.target.nextElementSibling;
+        if(next?.tagName==='INPUT'){event.preventDefault();next.style.display='block';next.focus()}
+      })</script>
       <script>
         const send = value => fetch('/log?sample=' + encodeURIComponent('${name}:' + value));
         document.querySelector('input').addEventListener('input', (event) => send(event.target.value));
@@ -58,6 +66,7 @@ test('TV remote input stays in its own Chromium app', { timeout: 30000 }, async 
     await other.launch(undefined, { focus: true });
     await waitFor('other:ready');
 
+    assert.equal((await tv.field()).mode, 'text');
     await tv.move(0, 1);
     await tv.click('left');
     await tv.type('remote text');
@@ -65,7 +74,15 @@ test('TV remote input stays in its own Chromium app', { timeout: 30000 }, async 
     await waitFor('tv:click');
     await waitFor('tv:remote text');
     await waitFor('tv:ArrowLeft');
-    assert.deepEqual([...observed].filter((event) => event.startsWith('other:')), ['other:ready']);
+    await tv.key('tab');
+    assert.equal((await tv.field()).mode, 'numeric');
+    await tv.key('tab');
+    assert.equal((await tv.field()).secret, true);
+    assert.deepEqual(Object.keys(await tv.field()).sort(), ['id', 'mode', 'secret']);
+    assert.deepEqual(
+      [...observed].filter((event) => event.startsWith('other:')),
+      ['other:ready'],
+    );
 
     await tv.key('close');
     assert.equal(await tv.status(), null);

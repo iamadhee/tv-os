@@ -41,8 +41,8 @@
   flex-wrap: wrap;
 }
 .filters label,
-.filters select,
-.transport select {
+.filters .picker,
+.transport .picker {
   border: var(--line) solid var(--surface-selected);
   background: var(--floating);
   border-radius: var(--radius-control);
@@ -372,7 +372,7 @@
 .compact .filters input {
   flex: 1;
 }
-.compact .filters select {
+.compact .filters .picker {
   padding: 0 var(--space-xs);
   font-size: var(--type-caption);
   flex: 1;
@@ -448,7 +448,7 @@
   padding: 0 var(--space-xs);
   min-height: var(--compact-button-height);
 }
-.compact .filters select {
+.compact .filters .picker {
   width: 30%;
 }
 .compact .art img {

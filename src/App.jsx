@@ -114,6 +114,11 @@ export default function App() {
         return true;
       }
       if (action === 'back') {
+        const picker = document.querySelector('dialog.picker-sheet[open]');
+        if (picker) {
+          picker.dispatchEvent(new Event('cancel', { cancelable: true }));
+          return true;
+        }
         if (welcome) dismiss();
         else if (showAdd || showPair) {
           setShowAdd(false);
@@ -429,7 +434,7 @@ export default function App() {
       <header className="top-bar">
         <div className="brand-block">
           <div className="brand-pill">
-            <Tv size="var(--icon-medium)" strokeWidth="var(--icon-line)" />
+            <img src="/tv-os-icon.svg" alt="" />
             <span>TV OS</span>
           </div>
 

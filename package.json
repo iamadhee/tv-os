@@ -43,6 +43,8 @@
     "bin",
     "browser.mjs",
     "desktop.mjs",
+    "desktop-field.py",
+    "field.mjs",
     "config.mjs",
     "server.mjs",
     "dist",

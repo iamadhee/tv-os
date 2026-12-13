@@ -39,6 +39,32 @@ try {
     body: JSON.stringify({ target: 'desktop', dx: 1 }),
   });
   assert.equal(unauthorized.status, 403);
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [844, 390],
+  ]) {
+    await p.setViewportSize({ width, height });
+    const padSize = await p.locator('.remote-dpad').boundingBox();
+    assert(Math.abs(padSize.width - padSize.height) < 2, JSON.stringify(padSize));
+    assert(
+      await p.evaluate(
+        () =>
+          document.documentElement.scrollHeight <= innerHeight &&
+          [...document.querySelectorAll('.remote-shell button')].every((el) => {
+            const r = el.getBoundingClientRect();
+            return r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+          }),
+      ),
+      'All remote controls fit ' + width + 'x' + height,
+    );
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.context().setOffline(true);
+  await p.getByText('Reconnecting…', { exact: true }).waitFor();
+  await p.context().setOffline(false);
+  await p.getByText('TV window closed', { exact: true }).waitFor();
   await click('Trackpad');
   const pad = p.locator('.remote-trackpad');
   await pad.tap();
@@ -94,6 +120,10 @@ try {
   await tv.close();
   console.log('phone and TV layout, artwork, directional focus and reduced motion passed');
   await click('Store');
+  await click('Category');
+  await p.getByRole('option', { name: 'Watch', exact: true }).click();
+  await click('Category');
+  await p.getByRole('option', { name: 'Category', exact: true }).click();
 
   await click('Install Plex');
   assert((await api('apps')).apps.some((a) => a.id === 'plex'));

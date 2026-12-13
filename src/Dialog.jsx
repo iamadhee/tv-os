@@ -1,11 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 
 export default function Dialog({ className, label, onClose, children }) {
   const ref = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
+    dialog.querySelector('[data-initial-focus]')?.focus();
     return () => dialog.close();
   }, []);
 

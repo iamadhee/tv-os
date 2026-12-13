@@ -1,3 +1,4 @@
+import Picker from './design/Picker.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Maximize,
@@ -240,7 +241,7 @@ export default function Player({ session, setSession, request, refresh, control 
               value={time}
               onChange={(e) => action('seek', Number(e.target.value))}
             />
-            <select
+            <Picker
               aria-label="Speed"
               onChange={(e) => (video.current.playbackRate = Number(e.target.value))}
             >
@@ -249,7 +250,7 @@ export default function Player({ session, setSession, request, refresh, control 
                   {n}×
                 </option>
               ))}
-            </select>
+            </Picker>
             <button aria-label="Shuffle" aria-pressed={shuffle} onClick={() => action('shuffle')}>
               <Shuffle />
             </button>
@@ -259,7 +260,7 @@ export default function Player({ session, setSession, request, refresh, control 
           </>
         )}
         {tracks.length > 0 && (
-          <select
+          <Picker
             aria-label="Subtitles"
             onChange={(e) => (hls.current.subtitleTrack = Number(e.target.value))}
           >
@@ -269,10 +270,10 @@ export default function Player({ session, setSession, request, refresh, control 
                 {t.name}
               </option>
             ))}
-          </select>
+          </Picker>
         )}
         {outputs.length > 1 && (
-          <select
+          <Picker
             aria-label="Audio output"
             onChange={(e) =>
               video.current.setSinkId(e.target.value).catch(() => setState('Output unavailable'))
@@ -283,7 +284,7 @@ export default function Player({ session, setSession, request, refresh, control 
                 {o.label}
               </option>
             ))}
-          </select>
+          </Picker>
         )}
         <button aria-label="Queue" onClick={() => setShow(!show)}>
           <ListMusic />

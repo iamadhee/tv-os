@@ -155,9 +155,9 @@ dialog[open]::backdrop {
   gap: var(--space-sm);
 }
 .filters label,
-.filters select,
+.filters .picker,
 .search-pill,
-.transport select,
+.transport .picker,
 .glass-btn,
 .quick-chip {
   border-radius: var(--radius-pill);
@@ -165,13 +165,13 @@ dialog[open]::backdrop {
   border: 0;
   font-size: var(--filters-label-type);
 }
-.discover:has(.spotlight) .filters :is(label, select) {
+.discover:has(.spotlight) .filters :is(label, .picker) {
   background: var(--glass-field);
   backdrop-filter: var(--discover-backdrop-filter);
   min-height: var(--tap-min);
   color: var(--focus);
 }
-.filters select {
+.filters .picker {
   max-width: var(--filters-select-max-width);
 }
 .filters option {
@@ -727,7 +727,7 @@ dialog[open]::backdrop {
 .compact .store-grid {
   gap: var(--space-sm);
 }
-.compact .filters select {
+.compact .filters .picker {
   border-radius: var(--radius-card);
 }
 .compact .app-logo {
@@ -836,6 +836,264 @@ dialog[open]::backdrop {
 }
 @media (max-width: 360px) {
   .remote-header:has(.target-switch) .remote-mark {
+    display: none;
+  }
+}
+
+/* Fixed control deck. The pad absorbs height changes, keeping the bottom controls anchored. */
+body:has(.remote-shell) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.remote-stage:has(.remote-shell) {
+  height: var(--viewport-height);
+  padding: max(var(--phone-edge), env(safe-area-inset-top))
+    max(var(--space-md), env(safe-area-inset-right)) max(var(--phone-edge), env(safe-area-inset-bottom))
+    max(var(--space-md), env(safe-area-inset-left));
+}
+.remote-shell {
+  height: 100%;
+  gap: var(--phone-gap);
+}
+.remote-shell > :not(.remote-nav) {
+  flex-shrink: 0;
+}
+.remote-header {
+  gap: var(--space-sm);
+}
+.remote-title {
+  margin-right: auto;
+  white-space: nowrap;
+}
+.remote-header .remote-icon {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+}
+.remote-shell > .phone-sections {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  overflow: visible;
+  gap: var(--space-xxs);
+  padding: 0;
+  margin: 0;
+}
+.remote-shell > .phone-sections button {
+  padding: var(--space-xs) 0;
+  min-height: var(--phone-hit);
+  flex-direction: column;
+  font-size: var(--type-caption);
+  background: none;
+  border-radius: var(--radius-control);
+}
+.remote-shell > .phone-sections svg {
+  width: var(--icon-medium);
+  height: var(--icon-medium);
+  color: var(--action);
+}
+.remote-nav {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+}
+.remote-mode button {
+  min-height: var(--tap-min);
+  font-size: var(--type-label);
+}
+.remote-shell .remote-dpad,
+.remote-shell .remote-trackpad-wrap {
+  height: 100%;
+  max-height: var(--phone-pad-limit);
+  min-height: 0;
+}
+.remote-trackpad {
+  touch-action: none;
+  transition:
+    background-color var(--motion-feedback),
+    border-color var(--motion-feedback);
+}
+.remote-trackpad[data-active='true'] {
+  background-color: var(--surface-selected);
+}
+.remote-shell .remote-primary-row button,
+.remote-shell .remote-volume button,
+.remote-shell .remote-media button {
+  min-height: var(--phone-hit);
+}
+.remote-now {
+  position: relative;
+}
+.remote-playing {
+  flex-wrap: nowrap;
+  gap: var(--space-xs);
+}
+.remote-playing input {
+  min-width: 0;
+}
+.remote-playing button {
+  padding-inline: var(--space-sm);
+}
+.remote-sheet .remote-link input,
+.compact .filters input {
+  font-size: var(--type-body);
+}
+.keyboard-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-sm);
+  color: var(--action);
+  font-size: var(--type-label);
+}
+.keyboard-hint .picker {
+  background: var(--surface-raised);
+  border-radius: var(--radius-pill);
+  padding: var(--space-md);
+  color: var(--text-primary);
+}
+.remote-key-tools button {
+  flex: 1;
+  border-radius: var(--radius-pill);
+}
+.remote-sheet .remote-power button {
+  background: var(--surface-raised);
+}
+.remote-sheet.keyboard {
+  margin-bottom: max(env(safe-area-inset-bottom), var(--keyboard-inset, var(--space-sm)));
+}
+@media (max-width: 410px) {
+  .remote-header .remote-mark {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  .remote-header {
+    gap: var(--space-xs);
+  }
+  .remote-title h1 {
+    font-size: var(--type-lead);
+  }
+  .target-switch {
+    padding-inline: var(--space-sm);
+  }
+  .remote-primary-row button {
+    padding-inline: var(--space-xs);
+    gap: var(--space-xs);
+  }
+  .remote-playing button svg {
+    display: none;
+  }
+}
+@media (max-height: 690px) {
+  .remote-shell {
+    gap: var(--space-xs);
+  }
+  .remote-shell .remote-now {
+    min-height: var(--tap-min);
+    display: flex;
+    align-items: center;
+  }
+  .remote-now > span:not(.art) {
+    display: none;
+  }
+  .remote-now .art {
+    height: var(--space-3xl);
+    margin: 0;
+  }
+  .remote-nav {
+    gap: var(--space-xs);
+  }
+}
+@media (max-height: 610px) {
+  .remote-shell > .phone-sections span {
+    display: none;
+  }
+  .remote-shell:has(.remote-playing) .remote-now {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .remote-shell {
+    display: grid;
+    max-width: var(--phone-wide-limit);
+    grid-template-columns: 1fr 1.1fr;
+    grid-template-rows: repeat(6, 1fr);
+    column-gap: var(--space-lg);
+  }
+  .remote-shell > .remote-header {
+    grid-area: 1 / 1;
+  }
+  .remote-shell > .remote-now {
+    grid-area: 2 / 1;
+  }
+  .remote-shell > .remote-playing {
+    grid-area: 2 / 1;
+  }
+  .remote-shell > .phone-sections {
+    grid-area: 3 / 1;
+  }
+  .remote-shell > .remote-nav {
+    grid-area: 1 / 2 / 7;
+  }
+  .remote-shell > .remote-primary-row {
+    grid-area: 4 / 1;
+  }
+  .remote-shell > .remote-media {
+    grid-area: 5 / 1;
+  }
+  .remote-shell > .remote-volume {
+    grid-area: 6 / 1;
+  }
+  .remote-shell .remote-dpad,
+  .remote-shell .remote-trackpad-wrap {
+    max-height: none;
+  }
+  .remote-mark,
+  .remote-shell .remote-header .target-switch svg {
+    display: none;
+  }
+  .remote-title h1 {
+    font-size: var(--type-body);
+  }
+  .remote-header {
+    gap: var(--space-xs);
+  }
+  .remote-shell .remote-primary-row button {
+    padding: 0;
+    gap: var(--space-xs);
+  }
+}
+.brand-pill img {
+  width: var(--type-tv-heading);
+  height: var(--type-tv-heading);
+}
+.remote-mark img {
+  width: 100%;
+  height: 100%;
+}
+.remote-mark:has(img) {
+  background: none;
+}
+.remote-shell .remote-trackpad-wrap {
+  max-height: none;
+}
+.remote-shell .remote-playing {
+  min-width: 0;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .remote-shell {
+    width: 100%;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .remote-nav {
+    container-type: size;
+  }
+  .remote-shell .remote-dpad {
+    height: min(var(--wide-pad), var(--wide-pad-height));
+    width: auto;
+  }
+  .remote-playing button svg {
     display: none;
   }
 }

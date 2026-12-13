@@ -1,0 +1,74 @@
+/* A selected destination stays filled while focus travels independently. */
+.tv-shell :is(.switch-tab, .glass-btn, .picker, .primary-cta, .shelf-link, .quick-chip, .app-tile),
+.picker-sheet button {
+  transition:
+    background-color var(--motion-feedback),
+    color var(--motion-feedback),
+    scale var(--motion-focus) var(--ease),
+    box-shadow var(--motion-feedback),
+    translate var(--motion-focus) var(--ease);
+}
+.tv-shell :is(.switch-tab, .glass-btn, .picker, .primary-cta, .shelf-link, .quick-chip):focus-visible {
+  scale: var(--focus-scale);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.tv-shell .switch-tab.active {
+  background: var(--text-primary);
+  color: var(--text-inverse);
+}
+.tv-shell :is(.app-logo, .media-open) strong {
+  transition:
+    color var(--motion-feedback),
+    translate var(--motion-focus) var(--ease);
+}
+.tv-shell :is(.app-logo, .media-open):is(:hover, :focus-visible) strong {
+  color: var(--action);
+}
+.tv-shell .media-open .art img {
+  transition: scale var(--motion-scene) var(--ease);
+}
+.tv-shell .media-open:is(:hover, :focus-visible) .art[data-kind='Music'] img {
+  scale: var(--scale-emphasis);
+}
+.tv-shell :is(.app-logo, .media-open):active :is(.orb, .art) {
+  scale: var(--scale-enter);
+  transition-duration: var(--motion-tap);
+}
+.tv-shell .favourite[aria-pressed='true'] svg {
+  animation: confirm var(--motion-screen) var(--ease);
+}
+@keyframes confirm {
+  from {
+    scale: var(--scale-deep-press);
+  }
+  50% {
+    scale: var(--scale-emphasis);
+  }
+  to {
+    scale: 1;
+  }
+}
+@media (hover: hover) {
+  .tv-shell :is(.switch-tab:not(.active), .picker, .quick-chip, .glass-btn):hover {
+    background-color: var(--surface-selected);
+    color: var(--focus);
+  }
+  .tv-shell
+    :is(.switch-tab, .picker, .quick-chip, .glass-btn, .shelf-link, .primary-cta):hover:not(:active) {
+    translate: 0 calc(-1 * var(--space-xxs));
+    scale: var(--focus-scale);
+  }
+  .tv-shell .primary-cta:hover {
+    background: var(--action-soft);
+  }
+  .tv-shell .store-grid article {
+    transition:
+      background-color var(--motion-feedback),
+      translate var(--motion-focus) var(--ease);
+  }
+  .tv-shell .store-grid article:is(:hover, :focus-within) {
+    background-color: var(--surface-raised);
+    translate: 0 calc(-1 * var(--space-xs));
+  }
+}

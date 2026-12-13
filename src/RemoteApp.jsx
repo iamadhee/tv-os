@@ -1,3 +1,4 @@
+import LiveKeyboard from './LiveKeyboard.jsx';
 import { Discover, useCatalog, sections, Art, SectionIcon } from './Discover.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -18,7 +19,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  CornerDownLeft,
+  Settings,
+  Expand,
   Home,
   Keyboard,
   Link,
@@ -65,7 +67,6 @@ export default function RemoteApp() {
     setDesktop(enabled);
   }
   const [mode, setMode] = useState('navigation');
-  const [text, setText] = useState('');
   const [url, setUrl] = useState('');
   const [notice, setNotice] = useState('');
   const [padActive, setPadActive] = useState(false);
@@ -73,9 +74,6 @@ export default function RemoteApp() {
   const noticeTimer = useRef(null);
   const gesture = useRef(null);
   const movement = useRef({ dx: 0, dy: 0, sending: false });
-  const liveText = useRef('');
-  const liveQueue = useRef(Promise.resolve());
-  const composing = useRef(false);
   const volumeQueue = useRef(Promise.resolve());
 
   useEffect(() => {
@@ -103,27 +101,40 @@ export default function RemoteApp() {
   const request = useCallback(
     async (path, body, credential = key) => {
       const headers = credential ? { Authorization: `Bearer ${credential}` } : {};
-      const options = { headers, cache: 'no-store' };
+      const controller = new AbortController();
+      const timeout = setTimeout(
+        () => controller.abort(),
+        path === 'status' || path.startsWith('input/') ? 4000 : 30000,
+      );
+      const options = { headers, cache: 'no-store', signal: controller.signal };
       if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
         Object.assign(options, { method: 'POST', body: JSON.stringify(body) });
       }
-      const response = await fetch(`/api/${path}`, options);
-      if (response.status === 401) setConnection('pair');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'TV command failed');
-      return data;
+      try {
+        const response = await fetch(`/api/${path}`, options);
+        if (response.status === 401) setConnection('pair');
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'TV command failed');
+        return data;
+      } finally {
+        clearTimeout(timeout);
+      }
     },
     [key],
   );
 
+  const pollId = useRef(0);
   const refreshStatus = useCallback(async () => {
+    const id = ++pollId.current;
     try {
       const data = await request('status');
+      if (id !== pollId.current) return;
       setStatus(data);
       setConnection('online');
       if (key) localStorage.setItem(KEY_STORAGE, key);
     } catch {
+      if (id !== pollId.current) return;
       setConnection((value) => (value === 'pair' ? value : 'offline'));
     }
   }, [key, request]);
@@ -138,13 +149,44 @@ export default function RemoteApp() {
   }, [request]);
 
   useEffect(() => {
-    refreshStatus();
-    refreshApps();
-    const statusInterval = setInterval(refreshStatus, 2500);
-    const appsInterval = setInterval(refreshApps, 10000);
+    let timer,
+      stopped = false;
+    const poll = async () => {
+      if (document.hidden || stopped) return;
+      await refreshStatus();
+      if (!stopped) {
+        clearTimeout(timer);
+        timer = setTimeout(poll, 2000);
+      }
+    };
+    function resume() {
+      clearTimeout(timer);
+      if (!document.hidden) {
+        poll();
+        refreshApps();
+      }
+    }
+    function offline() {
+      pollId.current++;
+      setConnection((prev) => (prev === 'pair' ? prev : 'offline'));
+    }
+    resume();
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('offline', offline);
+    const appsInterval = setInterval(() => {
+      if (!document.hidden) refreshApps();
+    }, 10000);
     return () => {
-      clearInterval(statusInterval);
+      stopped = true;
+      pollId.current++;
+      clearTimeout(timer);
       clearInterval(appsInterval);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('pageshow', resume);
+      window.removeEventListener('offline', offline);
     };
   }, [refreshStatus, refreshApps]);
 
@@ -292,33 +334,6 @@ export default function RemoteApp() {
     }
   }
 
-  function queueLive(path, body) {
-    liveQueue.current = liveQueue.current.then(async () => {
-      if (!(await command(path, body, { quiet: true })) && !desktop)
-        notify('Keyboard command could not reach the TV');
-    });
-  }
-
-  function sendLiveText(value) {
-    const before = Array.from(liveText.current);
-    const after = Array.from(value);
-    let prefix = 0;
-    while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix++;
-    for (let index = prefix; index < before.length; index++)
-      queueLive('input/key', { key: 'backspace' });
-    if (prefix < after.length) queueLive('input/type', { text: after.slice(prefix).join('') });
-    liveText.current = value;
-  }
-
-  function submitText(event) {
-    event.preventDefault();
-    if (composing.current) return;
-    queueLive('input/key', { key: 'enter' });
-    liveText.current = '';
-    setText('');
-    notify('Enter sent');
-  }
-
   const available = connection === 'online' && (desktop || status?.tvOpen);
   const pointerAvailable =
     connection === 'online' && (status?.desktopEnabled ? Boolean(key) : status?.tvOpen);
@@ -374,9 +389,9 @@ export default function RemoteApp() {
       >
         <header className="remote-header">
           <span className="remote-mark">
-            <Tv size="var(--icon-medium)" />
+            <img src="/tv-remote-icon.svg" alt="" />
           </span>
-          <div>
+          <div className="remote-title">
             <h1>TV Remote</h1>
             <p className="remote-connection" data-connected={connection === 'online'}>
               <span aria-hidden="true" />
@@ -395,15 +410,31 @@ export default function RemoteApp() {
               <Monitor size="var(--icon-small)" /> PC keys
             </button>
           )}
-          {status?.powerEnabled && (
+          {document.fullscreenEnabled && (
             <button
-              className="remote-icon power"
-              onClick={() => setPanel('power')}
-              aria-label="Power options"
+              className="remote-icon expand-remote"
+              aria-label="Toggle remote fullscreen"
+              onClick={async () => {
+                try {
+                  if (document.fullscreenElement) await document.exitFullscreen();
+                  else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+                } catch {
+                  notify('Open from your Home Screen for fullscreen');
+                }
+              }}
             >
-              <Power size="var(--icon-medium)" />
+              <Expand size="var(--icon-medium)" />
             </button>
           )}
+          {
+            <button
+              className="remote-icon settings"
+              onClick={() => setPanel('power')}
+              aria-label="Remote settings"
+            >
+              <Settings size="var(--icon-medium)" />
+            </button>
+          }
         </header>
 
         {desktop ? (
@@ -470,8 +501,6 @@ export default function RemoteApp() {
           </button>
           <button
             onClick={() => {
-              liveText.current = '';
-              setText('');
               setPanel('keyboard');
             }}
             disabled={!available}
@@ -627,19 +656,6 @@ export default function RemoteApp() {
           </button>
         </section>
 
-        {status?.bluetoothName && (
-          <button
-            className="remote-bluetooth"
-            onClick={() =>
-              audio('bluetooth', {
-                action: status.bluetoothConnected ? 'disconnect' : 'connect',
-              })
-            }
-          >
-            <Bluetooth size="var(--icon-medium)" /> {status.bluetoothName}
-            <span>{status.bluetoothConnected ? 'Connected' : 'Connect'}</span>
-          </button>
-        )}
         {notice && !panel && (
           <div className="remote-toast" role="status">
             {notice}
@@ -649,7 +665,7 @@ export default function RemoteApp() {
 
       {panel && (
         <Dialog
-          className={'remote-sheet ' + (panel === 'browse' ? 'browse' : '')}
+          className={'remote-sheet ' + panel}
           label="remote-panel-heading"
           onClose={() => setPanel(null)}
         >
@@ -660,7 +676,7 @@ export default function RemoteApp() {
                   browse: 'Browse on phone',
                   apps: 'Open on TV',
                   keyboard: desktop ? 'Desktop keyboard' : 'TV keyboard',
-                  power: 'Power options',
+                  power: 'Remote settings',
                 }[panel]
               }
             </h2>
@@ -736,82 +752,60 @@ export default function RemoteApp() {
             </>
           )}
           {panel === 'keyboard' && (
-            <>
-              <p>
-                {desktop
-                  ? 'Type into the focused desktop window using the US keyboard layout.'
-                  : 'Choose a text field on the TV, then type here.'}
-              </p>
-              <form className="remote-link" onSubmit={submitText}>
-                <input
-                  aria-label={desktop ? 'Type on desktop' : 'Type on TV'}
-                  placeholder={desktop ? 'Type on desktop…' : 'Type on TV…'}
-                  value={text}
-                  maxLength={500}
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  enterKeyHint="go"
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setText(value);
-                    if (!composing.current) sendLiveText(value);
-                  }}
-                  onCompositionStart={() => {
-                    composing.current = true;
-                  }}
-                  onCompositionEnd={(event) => {
-                    composing.current = false;
-                    sendLiveText(event.currentTarget.value);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Backspace' && !text && !composing.current) {
-                      event.preventDefault();
-                      queueLive('input/key', { key: 'backspace' });
-                    }
-                  }}
-                />
-                <button className="remote-primary" aria-label="Send Enter">
-                  <CornerDownLeft size="var(--icon-medium)" />
-                </button>
-              </form>
-              <div className="remote-key-tools">
-                {[
-                  ['tab', 'Tab'],
-                  ['esc', 'Escape'],
-                  ['backspace', 'Delete'],
-                  ['close', 'Close TV window'],
-                ].map(([value, label]) => (
-                  <button
-                    key={value}
-                    onClick={() => {
-                      sendKey(value);
-                      if (value === 'close') setPanel(null);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
+            <LiveKeyboard desktop={desktop} request={request} notify={notify} online={available} />
           )}
           {panel === 'power' && (
             <div className="remote-power">
-              {[
-                ['sleep', 'Sleep', Moon],
-                ['reboot', 'Restart', RotateCw],
-                ['shutdown', 'Shut down', Power],
-              ].map(([action, label, Icon]) => (
+              <button
+                onClick={() => {
+                  refreshStatus();
+                  refreshApps();
+                  notify('Checking connection…');
+                }}
+              >
+                <RotateCw size="var(--icon-medium)" />
+                Reconnect
+              </button>
+              {status?.tvOpen && (
                 <button
-                  key={action}
-                  onClick={async () => {
-                    if (!window.confirm(`${label} the TV host?`)) return;
-                    if (await command('power', { action })) setPanel(null);
+                  onClick={() => {
+                    sendKey('close');
+                    setPanel(null);
                   }}
                 >
-                  <Icon size="var(--icon-medium)" /> {label}
+                  <X size="var(--icon-medium)" />
+                  Close TV window
                 </button>
-              ))}
+              )}
+              {status?.bluetoothName && (
+                <button
+                  className="remote-bluetooth"
+                  onClick={() =>
+                    audio('bluetooth', {
+                      action: status.bluetoothConnected ? 'disconnect' : 'connect',
+                    })
+                  }
+                >
+                  <Bluetooth size="var(--icon-medium)" /> {status.bluetoothName}
+                  <span>{status.bluetoothConnected ? 'Connected' : 'Connect'}</span>
+                </button>
+              )}
+              {status?.powerEnabled &&
+                [
+                  ['sleep', 'Sleep', Moon],
+                  ['reboot', 'Restart', RotateCw],
+                  ['shutdown', 'Shut down', Power],
+                ].map(([action, label, Icon]) => (
+                  <button
+                    key={action}
+                    onClick={async () => {
+                      if (!window.confirm(`${label} the TV host?`)) return;
+                      if (await command('power', { action })) setPanel(null);
+                    }}
+                  >
+                    <Icon size="var(--icon-medium)" /> {label}
+                  </button>
+                ))}
             </div>
           )}
         </Dialog>
@@ -826,11 +820,12 @@ function SectionBar({ current, onSelect }) {
       {sections.map((name) => (
         <button
           key={name}
+          aria-label={name === 'Home' ? 'Search' : name}
           aria-pressed={current === undefined ? undefined : name === current}
           onClick={() => onSelect(name)}
         >
           <SectionIcon name={name} />
-          {name === 'Home' ? 'Search' : name}
+          <span>{name === 'Home' ? 'Search' : name}</span>
         </button>
       ))}
     </nav>

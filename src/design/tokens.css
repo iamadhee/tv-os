@@ -283,3 +283,17 @@
   --spotlight-inset: 64px;
   --compact-pad-height: clamp(172px, 26dvh, 200px);
 }
+
+:root {
+  --picker-width: min(92vw, 32rem);
+  --picker-height: min(54dvh, 32rem);
+  --picker-limit: 90dvh;
+  --phone-edge: clamp(8px, 1.8dvh, 18px);
+  --phone-gap: clamp(5px, 1.25dvh, 14px);
+  --phone-hit: clamp(42px, 6.2dvh, 56px);
+  --phone-pad-limit: min(78vw, 34dvh, 340px);
+  --phone-wide-limit: 890px;
+  --wide-pad: 100cqw;
+  --wide-pad-height: calc(100cqh - 54px);
+  --keyboard-inset: 0px;
+}

@@ -8,6 +8,8 @@ import './styles.css';
 import './remote.css';
 import './media.css';
 import './surface.css';
+import './design/picker.css';
+import './design/interactions.css';
 
 const isRemote = window.location.pathname.startsWith('/remote');
 

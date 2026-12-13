@@ -12,7 +12,7 @@ npm ci --prefix "$root/usr/lib/tv-os" --omit=dev --ignore-scripts
 install -d "$root/usr/share/doc/tv-os"
 cat LICENSE NOTICE "$root/usr/lib/tv-os/dist/third-party.txt" > "$root/usr/share/doc/tv-os/copyright"
 ln -s ../lib/tv-os/bin/tv-os.mjs "$root/usr/bin/tv-os"
-install -m644 public/icon-192.png "$root/usr/share/icons/hicolor/192x192/apps/tv-os.png"
+install -m644 public/tv-os-192.png "$root/usr/share/icons/hicolor/192x192/apps/tv-os.png"
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: tv-os
 Version: $version

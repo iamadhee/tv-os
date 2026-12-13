@@ -1,3 +1,4 @@
+import Picker from './design/Picker.jsx';
 import Spotlight from './Spotlight.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -333,7 +334,7 @@ function DiscoverView({
           />
         </label>
         {home && countries.length > 0 && (
-          <select
+          <Picker
             aria-label="Featured country"
             value={region}
             onChange={(e) => {
@@ -347,14 +348,14 @@ function DiscoverView({
                 {label(code, regions)}
               </option>
             ))}
-          </select>
+          </Picker>
         )}
         {!home &&
           !library &&
           Object.entries(fields).map(
             ([k, name]) =>
               choices[k]?.length > 0 && (
-                <select
+                <Picker
                   aria-label={name}
                   key={k}
                   value={filters[k] || ''}
@@ -367,7 +368,7 @@ function DiscoverView({
                   {choices[k].map((v) => (
                     <option key={v}>{v}</option>
                   ))}
-                </select>
+                </Picker>
               ),
           )}
       </div>

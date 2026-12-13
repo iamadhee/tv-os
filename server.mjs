@@ -385,6 +385,16 @@ function serveStatic(reqPath, res) {
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
   });
+  if (cleanPath === '/index.html' && !reqPath.startsWith('/remote')) {
+    return res.end(
+      fs
+        .readFileSync(filePath, 'utf8')
+        .replace(/<link rel="manifest"[^>]*>/, '')
+        .replaceAll('/icon-192.png', '/tv-os-192.png')
+        .replace('/icon-512.png', '/tv-os-512.png')
+        .replace('/tv-remote-icon.svg', '/tv-os-icon.svg'),
+    );
+  }
   fs.createReadStream(filePath).pipe(res);
 }
 
@@ -475,6 +485,23 @@ const server = http.createServer(async (req, res) => {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
       return sendJson(res, 409, { error: 'Open TV Home or refresh the catalogue and try again' });
+    }
+    if (route === '/api/input/field' && req.method === 'GET') {
+      if (req.url.endsWith('?desktop')) {
+        if (!desktop || !isPaired(req))
+          return sendJson(res, 403, { error: 'Pair with this desktop first' });
+        try {
+          const { stdout } = await execFileAsync(
+            '/usr/bin/python3',
+            [path.join(__dirname, 'desktop-field.py')],
+            { timeout: 750 },
+          );
+          return sendJson(res, 200, JSON.parse(stdout || 'null'));
+        } catch {
+          return sendJson(res, 200, null);
+        }
+      }
+      return sendJson(res, 200, await browser.field().catch(() => null));
     }
     if (route === '/api/status' && req.method === 'GET') {
       return sendJson(res, 200, await getStatus());
