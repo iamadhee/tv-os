@@ -14,6 +14,7 @@ async function request(path, body) {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  UserRound,
   ArrowUpRight,
   Check,
   Edit3,
@@ -65,6 +66,8 @@ export default function App() {
     localStorage.setItem('tv-onboarded', '1');
     setWelcome(false);
   }
+  const [signIn, setSignIn] = useState(false);
+  const [signInError, setSignInError] = useState('');
   const [showPair, setShowPair] = useState(false);
   const [pairing, setPairing] = useState(null);
   const [pairError, setPairError] = useState('');
@@ -114,6 +117,10 @@ export default function App() {
         return true;
       }
       if (action === 'back') {
+        if (signIn) {
+          setSignIn(false);
+          return true;
+        }
         const picker = document.querySelector('dialog.picker-sheet[open]');
         if (picker) {
           picker.dispatchEvent(new Event('cancel', { cancelable: true }));
@@ -523,6 +530,14 @@ export default function App() {
           )}
 
           <button
+            className="glass-btn icon-only"
+            aria-label="Google sign-in"
+            title="Google sign-in"
+            onClick={() => setSignIn(true)}
+          >
+            <UserRound size="var(--icon-medium)" />
+          </button>
+          <button
             type="button"
             className="glass-btn pair-button"
             aria-label="Phone remote"
@@ -798,6 +813,31 @@ export default function App() {
         </Dialog>
       )}
 
+      {signIn && (
+        <Dialog className="modal-card" label="account-heading" onClose={() => setSignIn(false)}>
+          <div className="modal-header">
+            <h2 id="account-heading">Google sign-in</h2>
+            <button aria-label="Close" className="icon-btn-tiny" onClick={() => setSignIn(false)}>
+              <X size="var(--icon-medium)" />
+            </button>
+          </div>
+          <p>
+            Sign in directly in a regular browser window using your TV profile. Close that window when
+            you finish to return to TV Home.
+          </p>
+          <button
+            className="primary-cta"
+            onClick={() =>
+              request('sign-in', {}).catch(() =>
+                setSignInError('Could not open the browser. Try again.'),
+              )
+            }
+          >
+            Open Google sign-in
+          </button>
+          {signInError && <p role="alert">{signInError}</p>}
+        </Dialog>
+      )}
       {showPair && (
         <Dialog className="modal-card pair-card" label="pair-heading" onClose={() => setShowPair(false)}>
           <div className="modal-header">

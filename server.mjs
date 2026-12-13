@@ -312,6 +312,7 @@ async function getStatus() {
     desktopEnabled: Boolean(desktop),
     field: current ? await browser.field().catch(() => null) : null,
     player: current?.player || null,
+    signingIn: browser.signingIn,
     tvOpen: Boolean(current),
     tvFullscreen: current?.fullscreen ?? false,
     currentApp: currentApp || null,
@@ -535,6 +536,7 @@ async function handle(req, res) {
       return sendJson(res, 409, { error: 'Open TV Home or refresh the catalogue and try again' });
     }
     if (route === '/api/input/field' && req.method === 'GET') {
+      if (browser.signingIn) return sendJson(res, 200, null);
       if (req.url.endsWith('?desktop')) {
         if (!desktop || !isPaired(req))
           return sendJson(res, 403, { error: 'Pair with this desktop first' });
@@ -617,6 +619,10 @@ async function handle(req, res) {
       return sendJson(res, 200, await getStatus());
     }
 
+    if (route === '/api/sign-in' && req.method === 'POST') {
+      await browser.signIn();
+      return sendJson(res, 200, { ok: true });
+    }
     if (route === '/api/launch' && req.method === 'POST') {
       const body = await readBody(req);
       const target = body.home === true ? new URL(homeUrl) : webUrl(body.url);

@@ -20,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
+  UserRound,
   Expand,
   Home,
   Keyboard,
@@ -338,7 +339,13 @@ export default function RemoteApp() {
   const pointerAvailable =
     connection === 'online' && (status?.desktopEnabled ? Boolean(key) : status?.tvOpen);
   const connectionText = {
-    online: desktop ? 'Desktop keys' : status?.tvOpen ? 'Connected' : 'TV window closed',
+    online: status?.signingIn
+      ? 'Signing in'
+      : desktop
+        ? 'Desktop keys'
+        : status?.tvOpen
+          ? 'Connected'
+          : 'TV window closed',
     checking: 'Connecting…',
     offline: 'Reconnecting…',
   };
@@ -437,7 +444,12 @@ export default function RemoteApp() {
           }
         </header>
 
-        {desktop ? (
+        {status?.signingIn ? (
+          <section className="remote-now">
+            <span>Google sign-in</span>
+            <strong>Close Chrome to return</strong>
+          </section>
+        ) : desktop ? (
           <section className="remote-now" aria-live="polite">
             <span>Keyboard and D-pad</span>
             <strong>Keys follow focus</strong>
@@ -760,6 +772,18 @@ export default function RemoteApp() {
           )}
           {panel === 'power' && (
             <div className="remote-power">
+              <button
+                disabled={status?.signingIn}
+                onClick={async () => {
+                  if (await command('sign-in', {})) {
+                    setPanel(null);
+                    refreshStatus();
+                  }
+                }}
+              >
+                <UserRound size="var(--icon-medium)" />
+                Google sign-in
+              </button>
               <button
                 onClick={() => {
                   refreshStatus();

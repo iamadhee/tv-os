@@ -31,6 +31,7 @@ export const supportedKeys = new Set([
 export function createBrowser({ executable, profileDir, homeUrl }) {
   let browser;
   let owned;
+  let signingIn = false;
   let page;
   let queue = Promise.resolve();
   let cursor;
@@ -216,6 +217,37 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
   }
 
   return {
+    get signingIn() {
+      return signingIn;
+    },
+    signIn() {
+      return serial(async () => {
+        if (signingIn) return;
+        signingIn = true;
+        try {
+          // Release the profile lock before opening an ordinary user-controlled browser.
+          if (owned) await owned.shutdown();
+          const child = spawn(
+            executable,
+            [`--user-data-dir=${profileDir}`, '--new-window', 'https://accounts.google.com/'],
+            { stdio: 'ignore' },
+          );
+          await new Promise((resolve, reject) => {
+            child.once('error', reject);
+            child.once('spawn', resolve);
+            child.once('exit', () => {
+              signingIn = false;
+              this.launch(homeUrl, { focus: true }).catch((error) =>
+                console.error('Return to TV Home:', error.message),
+              );
+            });
+          });
+        } catch (error) {
+          signingIn = false;
+          throw error;
+        }
+      });
+    },
     async media(action, value) {
       const response = await sendPage('Runtime.evaluate', {
         expression: `location.origin === ${JSON.stringify(homeUrl)} && window.tvAction?.(${JSON.stringify(action)}, ${JSON.stringify(value)})`,
@@ -255,6 +287,7 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
 
     launch(url = homeUrl, { focus = false } = {}) {
       return serial(async () => {
+        if (signingIn) throw Error('Close the sign-in window to return to TV Home');
         const targetInfo = await currentTarget();
         if (!targetInfo) {
           if (owned) await owned.shutdown();
