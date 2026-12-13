@@ -131,6 +131,7 @@ function DiscoverView({
   play,
   open,
   queue,
+  searchControl,
   compact = false,
   revision = 0,
 }) {
@@ -145,6 +146,17 @@ function DiscoverView({
   );
 
   const [search, setSearch] = useState('');
+  React.useImperativeHandle(
+    searchControl,
+    () => ({
+      clear() {
+        if (!search) return false;
+        setSearch('');
+        return true;
+      },
+    }),
+    [search],
+  );
   const [filters, setFilters] = useState({});
   const [count, setCount] = useState(32);
   const [now, setNow] = useState(Date.now);
@@ -413,6 +425,15 @@ function DiscoverView({
             placeholder={home ? 'Search everything' : 'Search ' + section}
             aria-label="Search catalogue"
             value={search}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing && search.trim()) {
+                event.preventDefault();
+                event.currentTarget
+                  .closest('.discover')
+                  .querySelector('.title-card,.app-logo,.media-open,.store-grid button')
+                  ?.focus();
+              }
+            }}
             onChange={(e) => {
               setSearch(e.target.value);
               setCount(32);

@@ -3,7 +3,7 @@ import React, { useState, useId, useRef } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import Dialog from '../Dialog.jsx';
 
-export default function Picker({ 'aria-label': label, children, value, onChange }) {
+export default function Picker({ 'aria-label': label, children, value, onChange, restoreFocus }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -18,7 +18,9 @@ export default function Picker({ 'aria-label': label, children, value, onChange 
   function close() {
     setOpen(false);
     setQuery('');
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() =>
+      (restoreFocus?.current ?? trigger.current)?.focus({ preventScroll: true }),
+    );
   }
   function keys(event) {
     event.stopPropagation();

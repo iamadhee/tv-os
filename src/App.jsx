@@ -105,8 +105,18 @@ export default function App() {
   }
   useEffect(() => {
     window.tvAction = (action, value) => {
+      if (action === 'focus-search') {
+        if (
+          !document.querySelector('dialog[open],.player.expanded') &&
+          !document.activeElement?.matches('input,textarea,[contenteditable]')
+        ) {
+          document.querySelector('.filters input,.search-pill input')?.focus();
+        }
+        return true;
+      }
       if (action === 'status') return control.current?.('status') || null;
       if (action === 'home') {
+        catalogueSearch.current?.clear();
         dismiss();
         setSignIn(false);
         document
@@ -134,7 +144,7 @@ export default function App() {
         else if (showAdd || showPair) {
           setShowAdd(false);
           setShowPair(false);
-        } else if (!control.current?.('back')) setView('Home');
+        } else if (!control.current?.('back') && !catalogueSearch.current?.clear()) setView('Home');
         return true;
       }
       if (action === 'play' || action === 'queue') {
@@ -177,6 +187,7 @@ export default function App() {
   const [appError, setAppError] = useState('');
 
   const searchRef = useRef(null);
+  const catalogueSearch = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 10000);
@@ -578,6 +589,7 @@ export default function App() {
       <main id="tv-content" tabIndex={-1} className="main-stage" key={view}>
         {sections.includes(view) ? (
           <Discover
+            searchControl={catalogueSearch}
             key={view}
             section={view}
             go={setView}

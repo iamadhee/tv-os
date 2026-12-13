@@ -26,13 +26,20 @@ for i in range(root.get_child_count()):
             if states.contains(State.FOCUSED):
                 attributes = element.get_attributes()
                 role = element.get_role()
+                if not states.contains(State.EDITABLE) and role not in (
+                    Atspi.Role.ENTRY, Atspi.Role.PASSWORD_TEXT, Atspi.Role.SPIN_BUTTON,
+                    Atspi.Role.TERMINAL,
+                ):
+                    # Including buttons here made the phone report a typing field
+                    # even when no text cursor was active.
+                    continue
                 kind = attributes.get('input-type', attributes.get('type', 'text'))
                 if role == Atspi.Role.SPIN_BUTTON or kind == 'number':
                     kind = 'numeric'
                 mode = attributes.get('inputmode', kind)
                 print(json.dumps(dict(
                     mode=mode if mode in ('numeric', 'decimal', 'tel', 'email', 'url', 'search') else 'text',
-                    secret=role == Atspi.Role.PASSWORD_TEXT or kind == 'password',
+                    secret=role in (Atspi.Role.PASSWORD_TEXT, Atspi.Role.TERMINAL) or kind == 'password',
                     id=str(app.get_process_id()) + ':' + element.path)))
                 raise SystemExit
             if element == window or states.contains(State.SHOWING):

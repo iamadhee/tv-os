@@ -442,7 +442,11 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
     },
 
     type(text) {
-      return serial(() => sendPage('Input.insertText', { text }));
+      return serial(async () => {
+        // On TV Home, a phone keyboard can start a search without a pointer click.
+        await this.media('focus-search');
+        return sendPage('Input.insertText', { text });
+      });
     },
 
     move(dx, dy) {

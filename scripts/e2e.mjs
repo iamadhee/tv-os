@@ -74,7 +74,9 @@ try {
   await click('Trackpad');
   const pad = p.locator('.remote-trackpad');
   await pad.tap();
-  await click('PC keys');
+  await click('Keyboard');
+  assert.equal(await button('Laptop').getAttribute('aria-pressed'), 'true');
+  await click('Close');
   await click('D-pad');
   const right = await button('right').boundingBox();
   await p.mouse.move(right.x + right.width / 2, right.y + right.height / 2);
@@ -89,20 +91,88 @@ try {
   await p.waitForTimeout(250);
   assert.equal(repeats(), count);
   await click('Keyboard');
-  await Promise.all([
-    p.waitForResponse((r) => r.url().endsWith('/input/type') && r.ok(), { timeout: 5000 }),
-    p.getByLabel('Type on desktop').fill('test'),
-  ]);
+  // Account for the part of the screen taken up by the phone's software keyboard.
+  for (const [width, height, room] of [
+    [320, 568, 240],
+    [568, 320, 145],
+    [390, 844, 460],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.evaluate((room) => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => room });
+      visualViewport.dispatchEvent(new Event('resize'));
+    }, room);
+    await p.waitForTimeout(450);
+    assert(
+      await p.locator('dialog.keyboard').evaluate((sheet, room) => {
+        const bounds = sheet.getBoundingClientRect();
+        return (
+          sheet.scrollWidth <= sheet.clientWidth &&
+          sheet.scrollHeight <= sheet.clientHeight &&
+          bounds.top >= -1 &&
+          bounds.bottom <= room + 1
+        );
+      }, room),
+      'Keyboard controls fit at ' + width + '×' + height,
+    );
+  }
+  await p.evaluate(() => {
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  const typed = [];
+  const typeRoute = '**/api/input/type';
+  await p.route(typeRoute, async (route) => {
+    const body = route.request().postDataJSON();
+    typed.push(body);
+    await p.waitForTimeout(230);
+    await route.continue();
+  });
+  await p.getByLabel('Type on laptop').pressSequentially('Quick Test 91!');
+  await click('Close');
+  await p.locator('dialog.keyboard').waitFor({ state: 'hidden' });
+  assert.equal(typed.map((t) => t.text).join(''), 'Quick Test 91!');
+  assert(typed.every((t) => t.target === 'desktop'));
+  await p.unroute(typeRoute);
   const log = readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8');
   assert.match(log, /click 0xC0/);
   assert.match(log, /key 106:1 106:0/);
-  assert.match(log, /test/);
-  await p.keyboard.press('Escape');
+  assert.match(log, /type -d/);
   assert.equal((await api('status')).tvOpen, false);
   console.log('paired desktop control with TV closed passed');
   await click('Home');
-  await p.locator('.target-switch[aria-pressed="false"]').waitFor();
+  await p.locator('.target-switch button:first-child[aria-pressed="true"]').waitFor();
   await wait((s) => s.tvFullscreen);
+  await click('Keyboard');
+  await click('Laptop');
+  const laptop = p.getByLabel('Type on laptop');
+  assert(await laptop.evaluate((el) => el === document.activeElement));
+  await p.locator('.keyboard-hint .picker').click();
+  await p.getByRole('option', { name: 'Numbers', exact: true }).click();
+  await p.waitForFunction(() => document.activeElement?.inputMode === 'numeric');
+  await p.route(
+    typeRoute,
+    (route) => route.fulfill({ status: 500, json: { error: 'Laptop unavailable' } }),
+    { times: 1 },
+  );
+  await laptop.fill('1');
+  await p.getByRole('alert').filter({ hasText: 'Laptop unavailable' }).waitFor();
+  assert.equal(await laptop.inputValue(), '');
+  await laptop.fill('42');
+  await click('TV');
+  const tvInput = p.getByLabel('Type on TV');
+  assert.equal(await tvInput.inputValue(), '');
+  const startLog = readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8');
+  assert(startLog.includes('42'));
+  await tvInput.fill('news');
+  await wait((s) => s.field?.mode === 'search');
+  await click('Backspace');
+  await click('Close');
+  await p.locator('dialog.keyboard').waitFor({ state: 'hidden' });
+  assert.equal(readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8'), startLog);
+  await click('Home');
+  await wait((s) => !s.field);
+  console.log('Typing queue, destination switch, keyboard layout, TV search and isolation passed');
   await click('Trackpad');
   await Promise.all([p.waitForResponse((r) => r.url().endsWith('/input/click') && r.ok()), pad.tap()]);
   assert.equal(readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8').split('click 0xC0').length, 3);

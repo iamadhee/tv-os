@@ -1,3 +1,4 @@
+import KeyTarget from './KeyTarget.jsx';
 import LiveKeyboard from './LiveKeyboard.jsx';
 import { Discover, useCatalog, sections, Art, SectionIcon } from './Discover.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -61,6 +62,16 @@ export default function RemoteApp() {
   const [status, setStatus] = useState(null);
   const [panel, setPanel] = useState(null);
   const [desktop, setDesktop] = useState(false);
+  const keyboard = useRef(null);
+  const canDesktop = Boolean(status?.desktopEnabled && key);
+  function closePanel() {
+    if (keyboard.current) keyboard.current.finish(() => setPanel(null));
+    else setPanel(null);
+  }
+  function selectTarget(target) {
+    buzz();
+    targetDesktop(target);
+  }
   function targetDesktop(enabled) {
     gesture.current = null;
     movement.current = { dx: 0, dy: 0, sending: false };
@@ -132,6 +143,7 @@ export default function RemoteApp() {
       const data = await request('status');
       if (id !== pollId.current) return;
       setStatus(data);
+      if (!data.desktopEnabled) setDesktop(false);
       setConnection('online');
       if (key) localStorage.setItem(KEY_STORAGE, key);
     } catch {
@@ -200,6 +212,7 @@ export default function RemoteApp() {
       localStorage.setItem(KEY_STORAGE, credential);
       setKey(credential);
       setStatus(data);
+      if (!data.desktopEnabled) setDesktop(false);
       setConnection('online');
       setPairInput('');
     } catch {
@@ -342,7 +355,7 @@ export default function RemoteApp() {
     online: status?.signingIn
       ? 'Signing in'
       : desktop
-        ? 'Desktop keys'
+        ? 'Laptop active'
         : status?.tvOpen
           ? 'Connected'
           : 'TV window closed',
@@ -405,43 +418,14 @@ export default function RemoteApp() {
               {connectionText[connection]}
             </p>
           </div>
-          {status?.desktopEnabled && key && (
-            <button
-              className="target-switch"
-              aria-pressed={desktop}
-              onClick={() => {
-                buzz();
-                targetDesktop(!desktop);
-              }}
-            >
-              <Monitor size="var(--icon-small)" /> PC keys
-            </button>
-          )}
-          {document.fullscreenEnabled && (
-            <button
-              className="remote-icon expand-remote"
-              aria-label="Toggle remote fullscreen"
-              onClick={async () => {
-                try {
-                  if (document.fullscreenElement) await document.exitFullscreen();
-                  else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-                } catch {
-                  notify('Open from your Home Screen for fullscreen');
-                }
-              }}
-            >
-              <Expand size="var(--icon-medium)" />
-            </button>
-          )}
-          {
-            <button
-              className="remote-icon settings"
-              onClick={() => setPanel('power')}
-              aria-label="Remote settings"
-            >
-              <Settings size="var(--icon-medium)" />
-            </button>
-          }
+          {canDesktop && <KeyTarget desktop={desktop} onSelect={selectTarget} />}
+          <button
+            className="remote-icon settings"
+            onClick={() => setPanel('power')}
+            aria-label="Remote settings"
+          >
+            <Settings size="var(--icon-medium)" />
+          </button>
         </header>
 
         {status?.signingIn ? (
@@ -451,8 +435,8 @@ export default function RemoteApp() {
           </section>
         ) : desktop ? (
           <section className="remote-now" aria-live="polite">
-            <span>Keyboard and D-pad</span>
-            <strong>Keys follow focus</strong>
+            <span>Laptop controls</span>
+            <strong>Focused laptop window</strong>
             <Monitor className="now-tv" size="var(--icon-display)" />
           </section>
         ) : (
@@ -513,9 +497,11 @@ export default function RemoteApp() {
           </button>
           <button
             onClick={() => {
+              if (!status?.tvOpen && canDesktop) targetDesktop(true);
+              setNotice('');
               setPanel('keyboard');
             }}
-            disabled={!available}
+            disabled={!available && !(canDesktop && connection === 'online')}
           >
             <Keyboard size="var(--icon-large)" /> Keyboard
           </button>
@@ -678,27 +664,24 @@ export default function RemoteApp() {
       </div>
 
       {panel && (
-        <Dialog
-          className={'remote-sheet ' + panel}
-          label="remote-panel-heading"
-          onClose={() => setPanel(null)}
-        >
-          <header>
-            <h2 id="remote-panel-heading">
-              {
+        <Dialog className={'remote-sheet ' + panel} label="remote-panel-heading" onClose={closePanel}>
+          {panel !== 'keyboard' && (
+            <header>
+              <h2 id="remote-panel-heading">
                 {
-                  browse: 'Browse on phone',
-                  apps: 'Open on TV',
-                  keyboard: desktop ? 'Desktop keyboard' : 'TV keyboard',
-                  power: 'Remote settings',
-                }[panel]
-              }
-            </h2>
-            <button className="remote-icon" aria-label="Close" onClick={() => setPanel(null)}>
-              <X size="var(--icon-medium)" />
-            </button>
-          </header>
-          {notice && (
+                  {
+                    browse: 'Browse on phone',
+                    apps: 'Open on TV',
+                    power: 'Remote settings',
+                  }[panel]
+                }
+              </h2>
+              <button className="remote-icon" aria-label="Close" onClick={() => setPanel(null)}>
+                <X size="var(--icon-medium)" />
+              </button>
+            </header>
+          )}
+          {notice && panel !== 'keyboard' && (
             <p className="remote-panel-notice" role="status">
               {notice}
             </p>
@@ -767,15 +750,38 @@ export default function RemoteApp() {
           )}
           {panel === 'keyboard' && (
             <LiveKeyboard
+              ref={keyboard}
+              key={desktop ? 'laptop' : 'tv'}
+              canDesktop={canDesktop}
+              onTarget={selectTarget}
+              close={closePanel}
+              connected={connection === 'online'}
+              home={!desktop && status?.currentApp === 'TV Home'}
               initialField={desktop ? null : status?.field}
               desktop={desktop}
               request={request}
-              notify={notify}
               online={available}
             />
           )}
           {panel === 'power' && (
             <div className="remote-power">
+              {document.fullscreenEnabled && (
+                <button
+                  className="expand-remote"
+                  aria-label="Toggle remote fullscreen"
+                  onClick={async () => {
+                    try {
+                      if (document.fullscreenElement) await document.exitFullscreen();
+                      else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+                    } catch {
+                      notify('Open from your Home Screen for fullscreen');
+                    }
+                  }}
+                >
+                  <Expand size="var(--icon-medium)" /> Toggle remote fullscreen
+                </button>
+              )}
+
               {['Google', 'Spotify'].map((name) => (
                 <button
                   key={name}

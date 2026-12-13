@@ -1,0 +1,184 @@
+.visually-hidden {
+  position: absolute;
+  width: var(--line);
+  height: var(--line);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.target-switch {
+  display: flex;
+  gap: var(--space-xxs);
+  align-items: center;
+  padding: var(--space-xs);
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+}
+.target-switch button {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding-inline: var(--space-md);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: var(--weight-title);
+  font-size: var(--type-label);
+  transition:
+    background var(--motion-feedback) var(--ease),
+    color var(--motion-feedback);
+}
+.target-switch button[aria-pressed='true'] {
+  color: var(--on-action);
+  background: var(--action);
+}
+.remote-header .remote-connection[data-connected='true'] span {
+  background: var(--success);
+}
+.remote-header .target-switch {
+  padding: 0;
+}
+.remote-header .target-switch button {
+  min-width: var(--control-height);
+}
+.remote-sheet.keyboard {
+  max-height: min(var(--picker-limit), var(--keyboard-room, var(--viewport-height)));
+  border-radius: var(--radius-panel);
+  margin-bottom: var(--keyboard-inset);
+  background: var(--surface-inset);
+  color: var(--text-primary);
+  box-shadow: var(--remote-toast-box-shadow);
+}
+.remote-sheet.keyboard .dialog-body {
+  padding: var(--space-md) var(--space-lg) max(var(--space-lg), env(safe-area-inset-bottom));
+}
+.remote-sheet.keyboard::backdrop {
+  backdrop-filter: none;
+  background: var(--veil);
+}
+.remote-sheet.keyboard header {
+  margin-bottom: var(--space-xs);
+}
+.keyboard .target-switch button {
+  padding-inline: var(--space-xl);
+}
+.keyboard-hint {
+  margin-bottom: var(--space-xs);
+}
+.keyboard-hint [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+}
+.keyboard-hint i {
+  width: var(--space-sm);
+  height: var(--space-sm);
+  border-radius: var(--radius-round);
+  background: var(--warning);
+}
+.keyboard-hint [data-ready='true'] i {
+  background: var(--success);
+}
+.keyboard-hint .picker {
+  background: transparent;
+  padding: var(--space-xs);
+  min-height: var(--control-height);
+  max-width: 48%;
+  color: var(--action);
+}
+.keyboard .remote-link {
+  border-radius: var(--radius-card);
+  gap: var(--space-xs);
+  background: var(--surface);
+  padding-left: var(--space-md);
+  border: var(--line) solid var(--surface-selected);
+}
+.keyboard .remote-link:focus-within {
+  border-color: var(--action);
+}
+.keyboard .remote-link input:focus-visible {
+  outline: none;
+}
+.keyboard .remote-link .remote-primary,
+.keyboard .remote-link .reveal-typing {
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: var(--control-height);
+  flex: none;
+  padding: 0;
+  border-radius: var(--radius-control);
+}
+.keyboard .remote-link .reveal-typing {
+  color: var(--text-secondary);
+  background: transparent;
+}
+.keyboard .remote-key-tools {
+  flex-wrap: nowrap;
+}
+.keyboard .remote-key-tools button {
+  min-width: 0;
+  padding: 0;
+  min-height: var(--control-height);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: var(--type-label);
+  font-weight: var(--weight-title);
+  border-radius: var(--radius-control);
+}
+.keyboard .keyboard-error {
+  color: var(--error);
+  font-size: var(--type-label);
+  margin: var(--space-sm) 0;
+}
+@media (max-width: 380px), (orientation: landscape) and (max-height: 550px) {
+  .remote-header .target-switch svg {
+    display: none;
+  }
+  .remote-header .target-switch button {
+    padding-inline: var(--space-sm);
+  }
+  .remote-header .remote-title p {
+    font-size: var(--type-caption);
+  }
+  .keyboard .target-switch button {
+    padding-inline: var(--space-md);
+  }
+  .keyboard .dialog-body .keyboard-hint [role='status'] {
+    font-size: var(--type-caption);
+  }
+  .remote-sheet.keyboard .dialog-body {
+    padding: var(--space-sm);
+  }
+}
+/* Keep the keys and input above a landscape phone's on-screen keyboard. */
+@media (min-width: 540px) and (max-height: 550px) {
+  .remote-sheet.keyboard {
+    width: min(calc(100% - var(--space-md)), var(--phone-wide-limit));
+    max-width: 100%;
+  }
+  .remote-sheet.keyboard .dialog-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs) var(--space-md);
+    align-items: center;
+    padding: var(--space-xs) max(var(--space-sm), env(safe-area-inset-right)) var(--space-xs)
+      max(var(--space-sm), env(safe-area-inset-left));
+  }
+  .remote-sheet.keyboard header,
+  .remote-sheet.keyboard .keyboard-hint,
+  .remote-sheet.keyboard .remote-key-tools {
+    margin: 0;
+  }
+  .remote-sheet.keyboard .remote-key-tools {
+    grid-area: 2/2;
+    gap: var(--space-xs);
+  }
+  .remote-sheet.keyboard .keyboard-error {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+}

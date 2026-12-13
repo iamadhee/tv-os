@@ -297,6 +297,7 @@
   --wide-pad: 100cqw;
   --wide-pad-height: calc(100cqh - 54px);
   --keyboard-inset: 0px;
+  --keyboard-room: var(--viewport-height);
 }
 
 :root {

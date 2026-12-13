@@ -4,11 +4,11 @@ TV OS turns a Linux desktop with a TV attached into a big-screen launcher for we
 
 By default the remote targets that specific browser window. D-pad commands, live typing, and trackpad gestures can reach it while an unrelated desktop app has focus. TV OS does not need a desktop-wide keyboard or mouse injector, elevated privileges, or a separate desktop session.
 
-For a single system cursor across TV OS and desktop apps, enable [desktop control](docs/desktop.md#one-system-cursor). The paired phone trackpad then works even with the TV window closed. **PC keys** switches keyboard, D-pad and media controls to the desktop.
+For a single system cursor across TV OS and desktop apps, enable [desktop control](docs/desktop.md#one-system-cursor). The paired phone trackpad then works even with the TV window closed. Use **TV** or **Laptop** in the remote header or keyboard to choose where keys go.
 
 Open **Store** on the TV or phone to install IMDb or another curated web app. Use **Add website** for your own HTTPS address. These shortcuts open in the fullscreen TV browser. The publisher controls playback, navigation, ads and sign-in.
 
-The remote sends edits as you type. Focus a field, then tap **Keyboard**. The phone requests the field layout without reading its contents. For desktop hints, the host needs Python 3 with PyGObject and AT-SPI. Use the keyboard layout picker for fields that lack accessible metadata, including some embedded frames. Choose **Private** for sensitive entries.
+The remote sends edits as you type. Focus a field, then tap **Keyboard**. Check the highlighted destination before typing. With the TV window closed, a paired desktop-enabled remote opens the keyboard in Laptop mode. TV Home starts a search when you type without selecting a field. The phone requests the field layout without reading its contents. For desktop hints, the host needs Python 3 with PyGObject and AT-SPI. Use the keyboard layout picker for fields that lack accessible metadata, including some embedded frames. Choose **Private** for sensitive entries.
 
 ## Sign in with Google or Spotify
 
@@ -47,14 +47,14 @@ Directory entries change. Individual streams may be offline, region-restricted, 
 
 The host needs Linux, Node.js 22.13 or later, and an installed desktop Chromium-family browser. Chrome is the browser used for local verification. Streaming sites handle their own accounts, playback, regional availability, and DRM. Some sites and Chromium builds have different playback support.
 
-For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.2_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
+For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.3_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
 
 For a user installation from a checkout, run the following commands.
 
 ```sh
 npm ci
 npm pack
-npm install --global ./tv-os-2.3.2.tgz
+npm install --global ./tv-os-2.3.3.tgz
 ```
 
 To update, install the new archive and restart the host. Use `npm uninstall --global tv-os` to remove the npm installation. Both uninstall methods preserve user data.
