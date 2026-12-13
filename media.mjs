@@ -275,7 +275,8 @@ export function library(change) {
       db.prepare(
         'INSERT INTO library(id,liked) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET liked=excluded.liked',
       ).run(change.id, Number(change.liked));
-    } else if (Number.isFinite(change.progress)) {
+    }
+    if (Number.isFinite(change.progress)) {
       db.prepare(
         'INSERT INTO library(id,played,progress) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET played=excluded.played,progress=excluded.progress',
       ).run(change.id, Date.now(), change.progress);

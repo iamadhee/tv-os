@@ -14,10 +14,13 @@ import {
 import { Art, subtitle } from './Discover.jsx';
 
 export default function Player({ session, setSession, request, refresh, control }) {
-  const { list, index } = session;
+  const { list, index, full } = session;
   const item = list[index];
   const video = useRef();
-  const [full, setFull] = useState(['Live TV', 'Local'].includes(item.kind));
+  const playButton = useRef();
+  React.useLayoutEffect(() => {
+    if (full) playButton.current?.focus({ preventScroll: true });
+  }, [full]);
   const [state, setState] = useState('Connecting');
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -73,13 +76,16 @@ export default function Player({ session, setSession, request, refresh, control 
     else if (key === 'toggle') el.paused ? el.play().catch(() => setState('Unavailable')) : el.pause();
     else if (key === 'retry') setRetry((v) => v + 1);
     else if (key === 'stop') setSession(null);
-    else if (key === 'expand') setFull((v) => !v);
+    else if (key === 'home') {
+      setShow(false);
+      if (full) setSession({ ...session, full: false });
+    } else if (key === 'expand') setSession({ ...session, full: !full });
     else if (key === 'shuffle') setSession({ ...session, shuffle: !shuffle });
     else if (key === 'repeat') setSession({ ...session, repeat: !repeat });
     else if (key === 'seek' && !live && Number.isFinite(value))
       el.currentTime = Math.max(0, Math.min(duration, value));
     else if (key === 'back' && show) setShow(false);
-    else if (key === 'back' && full) setFull(false);
+    else if (key === 'back' && full) setSession({ ...session, full: false });
     else return false;
     return true;
   }
@@ -230,7 +236,7 @@ export default function Player({ session, setSession, request, refresh, control 
         <button aria-label="Previous" onClick={() => step(-1)}>
           <SkipBack />
         </button>
-        <button aria-label="Play or pause" onClick={() => action('toggle')}>
+        <button ref={playButton} aria-label="Play or pause" onClick={() => action('toggle')}>
           {state === 'Playing' ? <Pause /> : <Play />}
         </button>
         <button aria-label="Next" onClick={() => step(1)}>

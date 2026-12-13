@@ -136,6 +136,32 @@ try {
   await p.locator('dialog.keyboard').waitFor({ state: 'hidden' });
   assert(readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8').includes('me@example.org'));
   await p.unroute(hints);
+  // The laptop may focus a private field while the phone has no connection.
+  let resumeHints;
+  const freshHint = new Promise((resolve) => {
+    resumeHints = resolve;
+  });
+  await p.route(hints, async (route) => {
+    if (field.secret) await freshHint;
+    await route.fulfill({ json: field });
+  });
+  await click('Keyboard');
+  await p.getByText('Live typing', { exact: true }).waitFor();
+  await address.fill('before');
+  await p.getByText('Live typing', { exact: true }).waitFor();
+  await p.context().setOffline(true);
+  await p.waitForFunction(() => document.querySelector('.keyboard input').disabled);
+  assert.equal(await address.inputValue(), '');
+  field = { id: 'private', mode: 'numeric', secret: true };
+  await p.context().setOffline(false);
+  await p.waitForFunction(() => !document.querySelector('.keyboard input').disabled);
+  assert.equal(await address.getAttribute('type'), 'password');
+  resumeHints();
+  await p.getByText('Private field', { exact: true }).waitFor();
+  assert.equal(await address.getAttribute('inputmode'), 'numeric');
+  await click('Close');
+  await p.unroute(hints);
+  console.log('Private field after reconnection and delayed layout detection passed');
   console.log('Landscape pairing, reconnect controls and delayed Tab typing passed');
   await click('Keyboard');
   // Account for the part of the screen taken up by the phone's software keyboard.
@@ -453,9 +479,18 @@ try {
   }
   await click('Library');
   await click('Favourite Test');
+  const local = (await api('catalog/local'))[0];
+  await p.getByRole('button', { name: 'Favourite Test', exact: true, pressed: true }).first().waitFor();
+  assert((await api('library')).some((a) => a.id === local.id && a.liked));
+  const saved = await api('library', { id: local.id, liked: true, progress: 18 });
+  assert(saved.some((a) => a.id === local.id && a.liked && a.progress === 18));
   await playTitle('Test');
-  await wait((s) => s.player?.time > 0);
-  await p.waitForTimeout(700);
+  await wait((s) => s.player?.state === 'Playing' && s.player.time >= 18);
+  await button('Minimize player').waitFor();
+  await click('Minimize player');
+  await wait((s) => s.player && !s.player.full);
+  await click('Expand player');
+  await wait((s) => s.player?.full);
   await click('Play or pause');
   await wait((s) => s.player?.state === 'Paused');
   await api('player', { action: 'seek', value: 30 });
@@ -464,6 +499,59 @@ try {
   await wait((s) => !s.player);
   assert((await api('library')).some((a) => a.liked));
   console.log('local audio, pause, seek, favourites, stop passed');
+
+  const screen = await b.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  screen.on('pageerror', (e) => errors.push(e.message));
+  await screen.addInitScript(() => localStorage.setItem('tv-onboarded', '1'));
+  await screen.goto(new URL(base).origin, { waitUntil: 'domcontentloaded' });
+  const onScreen = (name) => screen.getByRole('button', { name, exact: true }).first();
+  const tvCommand = (action, value) =>
+    screen.evaluate(([a, v]) => window.tvAction(a, v), [action, value]);
+  const appSearch = screen.getByLabel('Search apps or YouTube');
+  await onScreen('Apps').click();
+  await appSearch.fill('spot');
+  await onScreen('Edit apps').click();
+  await tvCommand('back');
+  await onScreen('Edit apps').waitFor();
+  assert.equal(await appSearch.inputValue(), 'spot');
+  await tvCommand('back');
+  await screen.waitForFunction(() => document.querySelector('.search-pill input')?.value === '');
+  await appSearch.fill('spot');
+  await onScreen('Edit apps').click();
+  await tvCommand('home');
+  await onScreen('Apps').click();
+  assert.equal(await appSearch.inputValue(), '');
+  assert(await onScreen('Edit apps').isVisible());
+  console.log('Apps exits removal mode and clears search on Home and Back');
+
+  await onScreen('Library').click();
+  await screen
+    .locator('.media-open')
+    .filter({ has: screen.getByText('Test', { exact: true }) })
+    .first()
+    .click();
+  await screen.waitForFunction(() => window.tvAction('status')?.state === 'Playing');
+  assert(await onScreen('Play or pause').evaluate((el) => document.activeElement === el));
+  assert(await screen.locator('#tv-content').evaluate((el) => el.inert));
+  await tvCommand('queue', { id: local.id });
+  const firstVideo = await screen.locator('video').elementHandle();
+  await firstVideo.evaluate((el) => (el.currentTime = el.duration - 0.15));
+  await screen.waitForFunction(
+    (old) => !old.isConnected && window.tvAction('status')?.state === 'Playing',
+    firstVideo,
+  );
+  await onScreen('Queue').click();
+  await screen.locator('.queue').waitFor();
+  await tvCommand('home');
+  await screen.locator('.queue').waitFor({ state: 'hidden' });
+  assert.equal((await tvCommand('status')).full, false);
+  await tvCommand('next');
+  await screen.waitForFunction(() => window.tvAction('status')?.state === 'Playing');
+  assert.equal((await tvCommand('status')).full, false);
+  assert(await onScreen('Expand player').isVisible());
+  await tvCommand('stop');
+  await screen.close();
+  console.log('Player focus, remote expansion, repeated queue entries and minimized playback passed');
   if (process.env.TV_OS_OFFLINE !== '1')
     for (const [section, source] of [
       ['Live TV', 'tv'],

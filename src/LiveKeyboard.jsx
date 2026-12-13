@@ -25,7 +25,10 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
   ref,
 ) {
   const [text, setText] = useState('');
-  const [field, setField] = useState(initialField);
+  // A cached status may still describe the previously focused field. Use only
+  // its layout until the live check confirms that typing can be visible.
+  const [field, setField] = useState(null);
+  const [layoutHint, setLayoutHint] = useState(initialField?.mode);
   const [override, setOverride] = useState('');
   const [reveal, setReveal] = useState(false);
   const [error, setError] = useState('');
@@ -67,7 +70,7 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
       document.documentElement.style.removeProperty('--keyboard-room');
     };
   }, []);
-  const mode = override || field?.mode || 'text';
+  const mode = override || field?.mode || layoutHint || 'text';
   const secret = field?.secret || override === 'password';
   const hidden = secret || (!field && !override && !reveal);
   function clear() {
@@ -96,15 +99,22 @@ const LiveKeyboard = forwardRef(function LiveKeyboard(
           }
         }
         previous = id;
+        setLayoutHint(null);
         setField(hint);
       } catch {
-        /* Keep the selected layout while a field check is in flight. */
+        if (!stopped) {
+          setField(null);
+          setReveal(false);
+        }
       }
       if (!stopped && !focusMove.current) timer = setTimeout(update, desktop ? 900 : 450);
     }
     if (online) update();
     else {
       clear();
+      setField(null);
+      setLayoutHint(null);
+      setOverride('');
       setSending(false);
       pending.current = null;
     }

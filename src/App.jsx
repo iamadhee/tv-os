@@ -82,6 +82,12 @@ export default function App() {
   const [view, setView] = useState('Home');
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
+    // A tile must never still be a remove button on returning to Apps.
+    if (view !== 'apps') {
+      setEditMode(false);
+      setQuery('');
+      setFocusIdx(0);
+    }
   }, [view]);
   const catalog = useCatalog(request);
   const [session, setSession] = useState(null);
@@ -89,6 +95,7 @@ export default function App() {
   const control = useRef();
   function play(item, list, index) {
     setSession({
+      full: ['Live TV', 'Local'].includes(item.kind),
       list: list.slice(index, index + 60).concat(list.slice(0, Math.min(index, 10))),
       index: 0,
     });
@@ -127,7 +134,7 @@ export default function App() {
         setView('Home');
         setShowAdd(false);
         setShowPair(false);
-        if (control.current?.('status').full) control.current('expand');
+        control.current?.('home');
         return true;
       }
       if (action === 'back') {
@@ -144,7 +151,11 @@ export default function App() {
         else if (showAdd || showPair) {
           setShowAdd(false);
           setShowPair(false);
-        } else if (!control.current?.('back') && !catalogueSearch.current?.clear()) setView('Home');
+        } else if (!control.current?.('back')) {
+          if (view === 'apps' && editMode) setEditMode(false);
+          else if (view === 'apps' && query) setQuery('');
+          else if (!catalogueSearch.current?.clear()) setView('Home');
+        }
         return true;
       }
       if (action === 'play' || action === 'queue') {
@@ -453,12 +464,13 @@ export default function App() {
     (item) => !apps.some((a) => a.id === item.id || a.url === item.url),
   );
 
+  const background = session?.full ? { inert: '' } : {};
   return (
     <div className="tv-shell">
-      <a className="skip-link" href="#tv-content">
+      <a {...background} className="skip-link" href="#tv-content">
         Skip to content
       </a>
-      <header className="top-bar">
+      <header {...background} className="top-bar">
         <div className="brand-block">
           <div className="brand-pill">
             <img src="/tv-os-icon.svg" alt="" />
@@ -586,7 +598,7 @@ export default function App() {
         </div>
       </header>
 
-      <main id="tv-content" tabIndex={-1} className="main-stage" key={view}>
+      <main {...background} id="tv-content" tabIndex={-1} className="main-stage" key={view}>
         {sections.includes(view) ? (
           <Discover
             searchControl={catalogueSearch}
@@ -702,7 +714,7 @@ export default function App() {
 
       {session && (
         <Player
-          key={session.list[session.index].id}
+          key={session.index + ':' + session.list[session.index].id}
           session={session}
           setSession={setSession}
           request={request}

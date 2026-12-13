@@ -655,8 +655,16 @@ export default function RemoteApp() {
           <button
             onClick={() => sendKey('fullscreen')}
             disabled={!available}
-            aria-label={desktop ? 'Desktop fullscreen' : 'TV fullscreen'}
-            aria-pressed={desktop ? undefined : Boolean(status?.tvFullscreen)}
+            aria-label={
+              desktop
+                ? 'Desktop fullscreen'
+                : player
+                  ? player.full
+                    ? 'Minimize player'
+                    : 'Expand player'
+                  : 'TV fullscreen'
+            }
+            aria-pressed={desktop ? undefined : Boolean(player ? player.full : status?.tvFullscreen)}
           >
             <Maximize size="var(--icon-medium)" />
           </button>
