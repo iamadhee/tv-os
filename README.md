@@ -2,7 +2,9 @@
 
 TV OS turns a Linux desktop with a TV attached into a big-screen launcher for websites. Your phone runs a paired remote in its browser. TV Home and the websites you open share a standalone fullscreen Chromium app window.
 
-The remote targets that specific browser window. D-pad commands, live typing, and trackpad gestures can reach it while an unrelated desktop app has focus. TV OS does not need a desktop-wide keyboard or mouse injector, elevated privileges, or a separate desktop session.
+By default the remote targets that specific browser window. D-pad commands, live typing, and trackpad gestures can reach it while an unrelated desktop app has focus. TV OS does not need a desktop-wide keyboard or mouse injector, elevated privileges, or a separate desktop session.
+
+For a single system cursor across TV OS and desktop apps, enable [desktop control](docs/desktop.md#one-system-cursor). The paired phone trackpad then works even with the TV window closed. **PC keys** switches keyboard, D-pad and media controls to the desktop.
 
 ## Watch and listen
 
@@ -23,14 +25,14 @@ Directory entries change. Individual streams may be offline, region-restricted, 
 
 The host needs Linux, Node.js 22.13 or later, and an installed desktop Chromium-family browser. Chrome is the browser used for local verification. Streaming sites handle their own accounts, playback, regional availability, and DRM. Some sites and Chromium builds have different playback support.
 
-For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.1.0_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
+For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.1.1_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
 
 For a user installation from a checkout, run the following commands.
 
 ```sh
 npm ci
 npm pack
-npm install --global ./tv-os-2.1.0.tgz
+npm install --global ./tv-os-2.1.1.tgz
 ```
 
 To update, install the new archive and restart the host. Use `npm uninstall --global tv-os` to remove the npm installation. Both uninstall methods preserve user data.

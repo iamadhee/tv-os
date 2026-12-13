@@ -3,6 +3,15 @@ set -eu
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 version=$(node -p "require('./package.json').version")
+# Capture desktop events without sending clicks or keystrokes to the developer's session.
+export TV_OS_ENABLE_DESKTOP=1 TV_OS_DESKTOP_LOG="$stage/input.log"
+cat > "$stage/ydotool" <<'SH'
+#!/bin/sh
+echo "$*" >> "$TV_OS_DESKTOP_LOG"
+if [ "$1" = type ]; then cat >> "$TV_OS_DESKTOP_LOG"; fi
+SH
+chmod +x "$stage/ydotool"
+export PATH="$stage:$PATH"
 npm pack --pack-destination "$stage" >/dev/null
 npm install --prefix "$stage" --omit=dev "$stage/tv-os-$version.tgz"
 export TV_OS_TEST_BROWSER=$(command -v "${TV_OS_BROWSER:-google-chrome}")

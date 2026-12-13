@@ -10,6 +10,7 @@ import {
   Volume2,
   Undo2,
   Move,
+  Monitor,
   Shuffle,
   Repeat,
   Square,
@@ -56,6 +57,13 @@ export default function RemoteApp() {
   const [apps, setApps] = useState([]);
   const [status, setStatus] = useState(null);
   const [panel, setPanel] = useState(null);
+  const [desktop, setDesktop] = useState(false);
+  function targetDesktop(enabled) {
+    gesture.current = null;
+    movement.current = { dx: 0, dy: 0, sending: false };
+    setPadActive(false);
+    setDesktop(enabled);
+  }
   const [mode, setMode] = useState('navigation');
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
@@ -159,9 +167,12 @@ export default function RemoteApp() {
   async function command(path, body, { quiet = false } = {}) {
     if (!quiet) buzz();
     try {
+      if (path.startsWith('input/') && desktop && body.key !== 'close') {
+        return await request(path, { ...body, target: 'desktop' });
+      }
       return await request(path, body);
     } catch (error) {
-      if (!quiet) notify(error.message || 'Could not reach TV');
+      if (!quiet || desktop || status?.desktopEnabled) notify(error.message || 'Could not reach TV');
       return null;
     }
   }
@@ -172,17 +183,18 @@ export default function RemoteApp() {
     if (panel === 'browse') setBrowsed(true);
   }, [panel]);
   const catalog = useCatalog(request, connection === 'online' && browsed);
-  const player = status?.player;
+  const player = desktop ? null : status?.player;
   async function media(action, value) {
     const result = await command('player', { action, value });
     if (result) {
       if (action === 'play') setPanel(null);
+      if (desktop && ['home', 'play'].includes(action)) targetDesktop(false);
       if (action === 'queue') notify('Added to queue');
       refreshStatus();
     }
   }
   function sendKey(value) {
-    if (value === 'back' && status?.currentApp === 'TV Home') return media('back');
+    if (!desktop && value === 'back' && status?.currentApp === 'TV Home') return media('back');
     if (player) {
       const map = {
         play_pause: 'toggle',
@@ -203,6 +215,7 @@ export default function RemoteApp() {
     if (result) {
       setPanel(null);
       setUrl('');
+      if (desktop) targetDesktop(false);
       notify(label);
       refreshStatus();
     }
@@ -226,6 +239,7 @@ export default function RemoteApp() {
     buffer.dy -= dy;
     buffer.sending = true;
     await command('input/move', { dx, dy }, { quiet: true });
+    if (movement.current !== buffer) return;
     buffer.sending = false;
     if (Math.abs(buffer.dx) >= 1 || Math.abs(buffer.dy) >= 1) flushMove();
   }
@@ -280,7 +294,7 @@ export default function RemoteApp() {
 
   function queueLive(path, body) {
     liveQueue.current = liveQueue.current.then(async () => {
-      if (!(await command(path, body, { quiet: true })))
+      if (!(await command(path, body, { quiet: true })) && !desktop)
         notify('Keyboard command could not reach the TV');
     });
   }
@@ -305,9 +319,11 @@ export default function RemoteApp() {
     notify('Enter sent');
   }
 
-  const available = connection === 'online' && status?.tvOpen;
+  const available = connection === 'online' && (desktop || status?.tvOpen);
+  const pointerAvailable =
+    connection === 'online' && (status?.desktopEnabled ? Boolean(key) : status?.tvOpen);
   const connectionText = {
-    online: status?.tvOpen ? 'Connected' : 'TV window closed',
+    online: desktop ? 'Desktop keys' : status?.tvOpen ? 'Connected' : 'TV window closed',
     checking: 'Connecting…',
     offline: 'Reconnecting…',
   };
@@ -367,6 +383,18 @@ export default function RemoteApp() {
               {connectionText[connection]}
             </p>
           </div>
+          {status?.desktopEnabled && key && (
+            <button
+              className="target-switch"
+              aria-pressed={desktop}
+              onClick={() => {
+                buzz();
+                targetDesktop(!desktop);
+              }}
+            >
+              <Monitor size="var(--icon-small)" /> PC keys
+            </button>
+          )}
           {status?.powerEnabled && (
             <button
               className="remote-icon power"
@@ -378,15 +406,23 @@ export default function RemoteApp() {
           )}
         </header>
 
-        <section className="remote-now" key={player?.name || status?.currentApp} aria-label="On TV">
-          <span>{player ? player.kind + ' · ' + player.state : 'On TV'}</span>
-          {player ? <Art item={player} /> : <Tv className="now-tv" size="var(--icon-display)" />}
-          <strong>
-            {player?.name ||
-              status?.currentApp ||
-              (status?.tvOpen ? 'Browser' : 'Open TV Home to start')}
-          </strong>
-        </section>
+        {desktop ? (
+          <section className="remote-now" aria-live="polite">
+            <span>Keyboard and D-pad</span>
+            <strong>Keys follow focus</strong>
+            <Monitor className="now-tv" size="var(--icon-display)" />
+          </section>
+        ) : (
+          <section className="remote-now" key={player?.name || status?.currentApp} aria-label="On TV">
+            <span>{player ? player.kind + ' · ' + player.state : 'On TV'}</span>
+            {player ? <Art item={player} /> : <Tv className="now-tv" size="var(--icon-display)" />}
+            <strong>
+              {player?.name ||
+                status?.currentApp ||
+                (status?.tvOpen ? 'Browser' : 'Open TV Home to start')}
+            </strong>
+          </section>
+        )}
 
         {player && (
           <div className="remote-playing">
@@ -481,21 +517,26 @@ export default function RemoteApp() {
               <div
                 className="remote-trackpad"
                 data-active={padActive}
-                onTouchStart={available ? touchStart : undefined}
-                onTouchMove={available ? touchMove : undefined}
+                onTouchStart={pointerAvailable ? touchStart : undefined}
+                onTouchMove={pointerAvailable ? touchMove : undefined}
                 onTouchEnd={touchEnd}
                 onTouchCancel={() => {
                   gesture.current = null;
                   setPadActive(false);
                 }}
                 onPointerDown={(event) => {
-                  if (!available || event.pointerType === 'touch' || event.button !== 0) return;
+                  if (!pointerAvailable || event.pointerType === 'touch' || event.button !== 0) return;
                   event.currentTarget.setPointerCapture(event.pointerId);
                   gesture.current = { moved: false };
                   setPadActive(true);
                 }}
                 onPointerMove={(event) => {
-                  if (!available || event.pointerType === 'touch' || !gesture.current || !event.buttons)
+                  if (
+                    !pointerAvailable ||
+                    event.pointerType === 'touch' ||
+                    !gesture.current ||
+                    !event.buttons
+                  )
                     return;
                   gesture.current.moved ||= Boolean(event.movementX || event.movementY);
                   movement.current.dx += event.movementX * 2;
@@ -510,7 +551,11 @@ export default function RemoteApp() {
                 }}
               >
                 <Touchpad size="var(--icon-display)" />
-                <span>Drag to move · Tap to click</span>
+                <span>
+                  {status?.desktopEnabled
+                    ? 'System cursor · Tap to click'
+                    : 'Drag to move · Tap to click'}
+                </span>
                 <small>Two fingers to scroll or right-click</small>
               </div>
             </div>
@@ -542,8 +587,8 @@ export default function RemoteApp() {
           <button
             onClick={() => sendKey('fullscreen')}
             disabled={!available}
-            aria-label="TV fullscreen"
-            aria-pressed={Boolean(status?.tvFullscreen)}
+            aria-label={desktop ? 'Desktop fullscreen' : 'TV fullscreen'}
+            aria-pressed={desktop ? undefined : Boolean(status?.tvFullscreen)}
           >
             <Maximize size="var(--icon-medium)" />
           </button>
@@ -614,7 +659,7 @@ export default function RemoteApp() {
                 {
                   browse: 'Browse on phone',
                   apps: 'Open on TV',
-                  keyboard: 'TV keyboard',
+                  keyboard: desktop ? 'Desktop keyboard' : 'TV keyboard',
                   power: 'Power options',
                 }[panel]
               }
@@ -692,11 +737,15 @@ export default function RemoteApp() {
           )}
           {panel === 'keyboard' && (
             <>
-              <p>Choose a text field on the TV, then type here.</p>
+              <p>
+                {desktop
+                  ? 'Type into the focused desktop window using the US keyboard layout.'
+                  : 'Choose a text field on the TV, then type here.'}
+              </p>
               <form className="remote-link" onSubmit={submitText}>
                 <input
-                  aria-label="Type on TV"
-                  placeholder="Type on TV…"
+                  aria-label={desktop ? 'Type on desktop' : 'Type on TV'}
+                  placeholder={desktop ? 'Type on desktop…' : 'Type on TV…'}
                   value={text}
                   maxLength={500}
                   autoComplete="off"

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { browserExecutable } from '../config.mjs';
@@ -32,9 +33,37 @@ const wait = async (fn) => {
 };
 try {
   await p.goto(phone + '/remote#key=' + (await api('pairing')).key);
+  const unauthorized = await fetch(base + 'input/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target: 'desktop', dx: 1 }),
+  });
+  assert.equal(unauthorized.status, 403);
+  await click('Trackpad');
+  const pad = p.locator('.remote-trackpad');
+  await pad.tap();
+  await click('PC keys');
+  await click('D-pad');
+  await click('right');
+  await click('Keyboard');
+  await Promise.all([
+    p.waitForResponse((r) => r.url().endsWith('/input/type') && r.ok(), { timeout: 5000 }),
+    p.getByLabel('Type on desktop').fill('test'),
+  ]);
+  const log = readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8');
+  assert.match(log, /click 0xC0/);
+  assert.match(log, /key 106:1 106:0/);
+  assert.match(log, /test/);
+  await p.keyboard.press('Escape');
+  assert.equal((await api('status')).tvOpen, false);
+  console.log('paired desktop control with TV closed passed');
   await click('Home');
+  await p.locator('.target-switch[aria-pressed="false"]').waitFor();
   await wait((s) => s.tvFullscreen);
-  console.log('paired, fullscreen');
+  await click('Trackpad');
+  await Promise.all([p.waitForResponse((r) => r.url().endsWith('/input/click') && r.ok()), pad.tap()]);
+  assert.equal(readFileSync(process.env.TV_OS_DESKTOP_LOG, 'utf8').split('click 0xC0').length, 3);
+  console.log('paired, fullscreen and same system pointer with TV open');
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const tv = await b.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
   tv.on('pageerror', (e) => errors.push(e.message));

@@ -814,3 +814,28 @@ dialog[open]::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+.target-switch {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline: var(--space-md);
+  min-height: var(--control-height);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: var(--type-label);
+}
+.target-switch[aria-pressed='true'] {
+  background: var(--action);
+  color: var(--on-action);
+}
+.target-switch + .power {
+  margin-left: 0;
+}
+@media (max-width: 360px) {
+  .remote-header:has(.target-switch) .remote-mark {
+    display: none;
+  }
+}

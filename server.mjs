@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { catalog, library, serveMedia } from './media.mjs';
 import { DEFAULT_APPS, STORE } from './src/apps.js';
+import { createDesktop } from './desktop.mjs';
 import { createBrowser, supportedKeys } from './browser.mjs';
 import {
   dataDir,
@@ -30,6 +31,7 @@ const DIST_DIR = path.join(__dirname, 'dist');
 const APPS_FILE = path.join(dataDir, 'apps.json');
 const remoteKey = Buffer.from(getRemoteKey());
 const browser = createBrowser({ executable: browserExecutable, profileDir, homeUrl });
+const desktop = process.env.TV_OS_ENABLE_DESKTOP === '1' ? createDesktop() : null;
 const LOCAL_HOSTS = new Set([`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]);
 
 function isLocal(req) {
@@ -302,6 +304,7 @@ async function getStatus() {
     bluetoothConnected,
     bluetoothName: bluetoothDevice ? bluetoothName : null,
     powerEnabled,
+    desktopEnabled: Boolean(desktop),
     player: current?.player || null,
     tvOpen: Boolean(current),
     tvFullscreen: current?.fullscreen ?? false,
@@ -549,41 +552,50 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { launched: target.href });
     }
 
+    let input = browser;
+    let body;
+    if (route.startsWith('/api/input/') && req.method === 'POST') {
+      body = await readBody(req);
+      const pointer = ['/api/input/move', '/api/input/click', '/api/input/scroll'].includes(route);
+      if ((desktop && pointer) || body.target === 'desktop') {
+        if (!desktop || !isPaired(req))
+          return sendJson(res, 403, { error: 'Pair with a desktop-enabled host first' });
+        input = desktop;
+      } else if (body.target !== undefined && body.target !== 'tv') {
+        return sendJson(res, 400, { error: 'Unknown input target' });
+      }
+    }
+
     if (route === '/api/input/move' && req.method === 'POST') {
-      const body = await readBody(req);
       const dx = Math.max(-250, Math.min(250, Math.round(Number(body.dx) || 0)));
       const dy = Math.max(-250, Math.min(250, Math.round(Number(body.dy) || 0)));
       if (dx === 0 && dy === 0) return sendJson(res, 200, { ok: true });
-      await browser.move(dx, dy);
+      await input.move(dx, dy);
       return sendJson(res, 200, { ok: true });
     }
 
     if (route === '/api/input/click' && req.method === 'POST') {
-      const body = await readBody(req);
-      await browser.click(body.button === 'right' ? 'right' : 'left');
+      await input.click(body.button === 'right' ? 'right' : 'left');
       return sendJson(res, 200, { ok: true });
     }
 
     if (route === '/api/input/scroll' && req.method === 'POST') {
-      const body = await readBody(req);
       const dy = Math.max(-10, Math.min(10, Math.round(Number(body.dy) || 0)));
-      if (dy) await browser.scroll(0, dy * 65);
+      if (dy) await (input === browser ? browser.scroll(0, dy * 65) : input.scroll(dy));
       return sendJson(res, 200, { ok: true });
     }
 
     if (route === '/api/input/key' && req.method === 'POST') {
-      const body = await readBody(req);
       const key = String(body.key || '');
       if (!supportedKeys.has(key)) return sendJson(res, 400, { error: 'Unknown key' });
-      await browser.key(key);
+      await input.key(key);
       return sendJson(res, 200, { ok: true });
     }
 
     if (route === '/api/input/type' && req.method === 'POST') {
-      const body = await readBody(req);
       const text = typeof body.text === 'string' ? body.text : '';
       if (text) {
-        await browser.type(text);
+        await input.type(text);
       }
       return sendJson(res, 200, { ok: true });
     }
