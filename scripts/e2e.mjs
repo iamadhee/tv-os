@@ -1,3 +1,4 @@
+import { checkRemote } from './remote-checks.mjs';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
@@ -38,6 +39,7 @@ const wait = async (fn) => {
   throw Error(JSON.stringify(await api('status')));
 };
 try {
+  await checkRemote(b, phone);
   await p.goto(phone + '/remote');
   await p.getByLabel('Pairing key').fill('incorrect');
   await click('Pair remote');
@@ -503,10 +505,50 @@ try {
   const screen = await b.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
   screen.on('pageerror', (e) => errors.push(e.message));
   await screen.addInitScript(() => localStorage.setItem('tv-onboarded', '1'));
+  let releaseApps;
+  const holdApps = new Promise((resolve) => {
+    releaseApps = resolve;
+  });
+  await screen.route(
+    '**/api/apps',
+    async (route) => {
+      await holdApps;
+      await route.fulfill({ json: { apps: [] } });
+    },
+    { times: 1 },
+  );
+  await screen.route('**/api/store', (route) =>
+    route.fulfill({
+      json: { apps: [{ id: 'imdb', name: 'IMDb', url: 'https://www.imdb.com/' }] },
+    }),
+  );
+  await screen.route('**/api/catalog/radio', (route) =>
+    route.fulfill({
+      json: Array.from({ length: 67 }, (_, i) => ({
+        id: 'radio-' + i,
+        kind: 'Radio',
+        name: 'Station ' + (i + 1),
+      })),
+    }),
+  );
   await screen.goto(new URL(base).origin, { waitUntil: 'domcontentloaded' });
   const onScreen = (name) => screen.getByRole('button', { name, exact: true }).first();
   const tvCommand = (action, value) =>
     screen.evaluate(([a, v]) => window.tvAction(a, v), [action, value]);
+  await onScreen('Store').click();
+  await onScreen('Install IMDb').click();
+  await onScreen('Remove IMDb').waitFor();
+  const startup = screen.waitForResponse((r) => r.url().endsWith('/api/apps'));
+  releaseApps();
+  await startup;
+  await screen.waitForTimeout(180);
+  assert(await onScreen('Remove IMDb').isVisible());
+  assert(
+    await screen.evaluate(() =>
+      JSON.parse(localStorage.getItem('tv_os_apps_v1')).some((a) => a.id === 'imdb'),
+    ),
+  );
+  console.log('App installation survives a delayed startup response');
   const appSearch = screen.getByLabel('Search apps or YouTube');
   await onScreen('Apps').click();
   await appSearch.fill('spot');
@@ -524,6 +566,28 @@ try {
   assert(await onScreen('Edit apps').isVisible());
   console.log('Apps exits removal mode and clears search on Home and Back');
 
+  await onScreen('Radio').click();
+  for (const next of [33, 65]) {
+    await onScreen('Show more').focus();
+    await screen.keyboard.press('Enter');
+    await screen.waitForFunction(
+      (n) => document.activeElement.querySelector('strong')?.textContent === 'Station ' + n,
+      next,
+    );
+  }
+  assert.equal(await onScreen('Show more').count(), 0);
+  await onScreen('Store').click();
+  await onScreen('Add website').click();
+  const addressField = screen.getByLabel('Website address');
+  assert(await addressField.evaluate((el) => el === document.activeElement));
+  await tvCommand('back');
+  await onScreen('Add website').waitFor();
+  assert(await onScreen('Add website').evaluate((el) => el === document.activeElement));
+  await screen.keyboard.press('Enter');
+  await addressField.fill('example.org');
+  await screen.keyboard.press('Escape');
+  await onScreen('Add website').waitFor();
+  console.log('D-pad pagination and Store focus, Back and Escape passed');
   await onScreen('Library').click();
   await screen
     .locator('.media-open')

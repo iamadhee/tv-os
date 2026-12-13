@@ -54,12 +54,44 @@ function buzz() {
 }
 
 export default function RemoteApp() {
-  const [key, setKey] = useState(initialKey);
+  const [session, setSession] = useState(() => ({ id: 0, credential: initialKey() }));
+  useEffect(() => {
+    document.title = 'TV Remote';
+    function consumePairLink() {
+      const credential = new URLSearchParams(location.hash.slice(1)).get('key');
+      if (!credential) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      setSession((previous) =>
+        previous.credential === credential ? previous : { id: previous.id + 1, credential },
+      );
+    }
+    consumePairLink();
+    window.addEventListener('hashchange', consumePairLink);
+    return () => window.removeEventListener('hashchange', consumePairLink);
+  }, []);
+
+  // Keep input buffers, UI state and in-flight responses within one pairing.
+  function paired(credential, status) {
+    setSession((previous) =>
+      previous === session ? { id: previous.id + 1, credential, status } : previous,
+    );
+  }
+  return (
+    <RemoteSession
+      key={session.id}
+      credential={session.credential}
+      initialStatus={session.status}
+      paired={paired}
+    />
+  );
+}
+
+function RemoteSession({ credential: key, initialStatus, paired }) {
   const [pairInput, setPairInput] = useState('');
-  const [connection, setConnection] = useState('checking');
+  const [connection, setConnection] = useState(initialStatus ? 'online' : 'checking');
   const [pairError, setPairError] = useState('');
   const [apps, setApps] = useState([]);
-  const [status, setStatus] = useState(null);
+  const [status, setStatus] = useState(initialStatus || null);
   const [panel, setPanel] = useState(null);
   const [desktop, setDesktop] = useState(false);
   const keyboard = useRef(null);
@@ -86,23 +118,15 @@ export default function RemoteApp() {
   const noticeTimer = useRef(null);
   const gesture = useRef(null);
   const movement = useRef({ jobs: [], sending: false });
-  const volumeQueue = useRef(Promise.resolve());
-
+  const volumeQueue = useRef({ tail: Promise.resolve() });
+  // Commands queued for a previous connection must not replay on reconnection.
   useEffect(() => {
-    document.title = 'TV Remote';
-    function consumePairLink() {
-      const credential = new URLSearchParams(location.hash.slice(1)).get('key');
-      if (!credential) return;
-      setKey(credential);
-      history.replaceState(null, '', location.pathname + location.search);
-    }
-    consumePairLink();
-    window.addEventListener('hashchange', consumePairLink);
+    if (connection === 'online' && key) localStorage.setItem(KEY_STORAGE, key);
     return () => {
-      window.removeEventListener('hashchange', consumePairLink);
-      clearTimeout(noticeTimer.current);
+      volumeQueue.current = { tail: Promise.resolve() };
     };
-  }, []);
+  }, [connection, key]);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
   const notify = useCallback((message) => {
     clearTimeout(noticeTimer.current);
@@ -145,17 +169,22 @@ export default function RemoteApp() {
       setStatus(data);
       if (!data.desktopEnabled) setDesktop(false);
       setConnection('online');
-      if (key) localStorage.setItem(KEY_STORAGE, key);
     } catch {
       if (id !== pollId.current) return;
       setConnection((value) => (value === 'pair' ? value : 'offline'));
     }
   }, [key, request]);
 
+  const appsRevision = useRef(0);
+  const changeApps = useCallback((apps) => {
+    appsRevision.current++;
+    setApps(apps);
+  }, []);
   const refreshApps = useCallback(async () => {
+    const revision = ++appsRevision.current;
     try {
       const data = await request('apps');
-      setApps(data.apps);
+      if (revision === appsRevision.current) setApps(data.apps);
     } catch {
       // Keep the last app list while the host reconnects.
     }
@@ -209,13 +238,7 @@ export default function RemoteApp() {
     const credential = pairInput.trim();
     try {
       const data = await request('status', undefined, credential);
-      localStorage.setItem(KEY_STORAGE, credential);
-      setKey(credential);
-      setStatus(data);
-      setDesktop(false);
-      setPanel(null);
-      setConnection('online');
-      setPairInput('');
+      paired(credential, data);
     } catch {
       setPairError('Pairing failed. Check the key and your network connection.');
     }
@@ -242,13 +265,14 @@ export default function RemoteApp() {
   const catalog = useCatalog(request, connection === 'online' && browsed);
   const player = desktop ? null : status?.player;
   async function media(action, value) {
+    if (action === 'queue') setNotice('');
     const result = await command('player', { action, value });
     if (result) {
       if (action === 'play') setPanel(null);
       if (desktop && ['home', 'play'].includes(action)) targetDesktop(false);
-      if (action === 'queue') notify('Added to queue');
       refreshStatus();
     }
+    return Boolean(result);
   }
   function sendKey(value) {
     if (!desktop && value === 'back' && status?.currentApp === 'TV Home') return media('back');
@@ -280,10 +304,19 @@ export default function RemoteApp() {
 
   function audio(path, body) {
     buzz();
-    volumeQueue.current = volumeQueue.current.then(async () => {
+    const batch = volumeQueue.current;
+    batch.tail = batch.tail.then(async () => {
+      if (batch !== volumeQueue.current) return;
       const data = await command(path, body, { quiet: true });
-      if (data) setStatus(data);
-      else notify('Could not change audio');
+      if (batch !== volumeQueue.current) return;
+      if (!data) {
+        volumeQueue.current = { tail: Promise.resolve() };
+        notify('Could not change audio');
+        return;
+      }
+      // An audio response can arrive after the TV has switched apps.
+      const { volume, muted, bluetoothConnected } = data;
+      setStatus((old) => ({ ...old, volume, muted, bluetoothConnected }));
     });
   }
 
@@ -747,7 +780,7 @@ export default function RemoteApp() {
                 go={setSection}
                 apps={apps}
                 request={request}
-                changeApps={setApps}
+                changeApps={changeApps}
                 play={(a, list, i) =>
                   media('play', { id: a.id, ids: list.slice(i, i + 50).map((b) => b.id) })
                 }

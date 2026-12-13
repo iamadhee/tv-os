@@ -73,7 +73,17 @@ export default function App() {
   const [pairError, setPairError] = useState('');
 
   const saveQueue = useRef(Promise.resolve());
-  const appsEdited = useRef(false);
+  const appsRevision = useRef(0);
+  const changeApps = useCallback((next) => {
+    appsRevision.current++;
+    const snapshot = JSON.stringify(next);
+    setApps((old) => (JSON.stringify(old) === snapshot ? old : next));
+    try {
+      if (localStorage.getItem(STORAGE_KEY) !== snapshot) localStorage.setItem(STORAGE_KEY, snapshot);
+    } catch {
+      // The server can still sync the library if local storage is unavailable.
+    }
+  }, []);
   const [focusIdx, setFocusIdx] = useState(0);
   const [now, setNow] = useState(() => new Date());
   const [query, setQuery] = useState('');
@@ -179,15 +189,6 @@ export default function App() {
       delete window.tvAction;
     };
   });
-  useEffect(() => {
-    const timer = setInterval(async () => {
-      try {
-        const data = await request('apps');
-        setApps((old) => (JSON.stringify(old) === JSON.stringify(data.apps) ? old : data.apps));
-      } catch {}
-    }, 4000);
-    return () => clearInterval(timer);
-  }, []);
   const [isFullscreen, setIsFullscreen] = useState(() => Boolean(document.fullscreenElement));
   const [cols, setCols] = useState(getColumns);
 
@@ -257,21 +258,31 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/apps', { cache: 'no-store', signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!Array.isArray(data?.apps) || appsEdited.current) return;
-        setApps(data.apps);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.apps));
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+    let timer;
+    async function refresh() {
+      const revision = appsRevision.current;
+      try {
+        await saveQueue.current;
+        if (controller.signal.aborted) return;
+        const response = await fetch('/api/apps', { cache: 'no-store', signal: controller.signal });
+        const data = response.ok ? await response.json() : null;
+        if (Array.isArray(data?.apps) && revision === appsRevision.current && !controller.signal.aborted)
+          changeApps(data.apps);
+      } catch {
+        // Keep the last known apps during a connection interruption.
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 4000);
+      }
+    }
+    refresh();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [changeApps]);
 
   function updateApps(next) {
-    appsEdited.current = true;
-    setApps(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    changeApps(next);
     saveQueue.current = saveQueue.current.then(async () => {
       setSaveError('');
       try {
@@ -608,7 +619,7 @@ export default function App() {
             catalog={catalog}
             apps={apps}
             request={request}
-            changeApps={setApps}
+            changeApps={changeApps}
             play={play}
             queue={queue}
             open={openApp}

@@ -146,25 +146,69 @@ function DiscoverView({
   );
 
   const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
+  const addToggle = React.useRef();
+  function cancelWebsite() {
+    setAdding(false);
+    setMessage('');
+    addToggle.current?.focus();
+  }
   React.useImperativeHandle(
     searchControl,
     () => ({
       clear() {
+        if (adding) {
+          cancelWebsite();
+          return true;
+        }
         if (!search) return false;
         setSearch('');
         return true;
       },
     }),
-    [search],
+    [search, adding],
   );
   const [filters, setFilters] = useState({});
   const [count, setCount] = useState(32);
+  const discover = React.useRef();
+  const nextCard = React.useRef(null);
+  function showMore(event) {
+    // D-pad focus would otherwise jump past the new page or fall back to Home
+    // when the last page removes the Show more button.
+    if (!compact || event.detail === 0) nextCard.current = count + 1;
+    setCount((n) => n + 32);
+  }
+  React.useLayoutEffect(() => {
+    if (nextCard.current === null) return;
+    const card = discover.current?.querySelector(
+      '.media-grid > article:nth-child(' + nextCard.current + ') .media-open',
+    );
+    nextCard.current = null;
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'nearest' });
+  }, [count]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
   const [history, setHistory] = useState([]);
+  // Library writes return a full snapshot. Serialize them so a slow response
+  // cannot overwrite a later favourite, and discard reads started before a write.
+  const libraryWrites = React.useRef(Promise.resolve());
+  const latestHistory = React.useRef([]);
+  function applyHistory(rows) {
+    latestHistory.current = rows;
+    setHistory((old) => (JSON.stringify(old) === JSON.stringify(rows) ? old : rows));
+  }
+  function saveLibrary(change) {
+    const write = libraryWrites.current.then(async () => {
+      const rows = await request('library', change(latestHistory.current));
+      applyHistory(rows);
+    });
+    libraryWrites.current = write.catch(() => {});
+    return write;
+  }
   const [message, setMessage] = useState('');
   useEffect(() => {
     if (!message) return;
@@ -173,17 +217,20 @@ function DiscoverView({
   }, [message]);
   useEffect(() => {
     let active = true;
-    const refresh = () =>
-      request('library')
-        .then((data) => {
-          if (active) setHistory((old) => (JSON.stringify(old) === JSON.stringify(data) ? old : data));
-        })
-        .catch(() => {
-          if (active) setMessage('Library unavailable');
-        });
+    async function refresh() {
+      const writes = libraryWrites.current;
+      await writes;
+      if (!active || writes !== libraryWrites.current) return;
+      try {
+        const rows = await request('library');
+        if (active && writes === libraryWrites.current) applyHistory(rows);
+      } catch {
+        if (active) setMessage('Library unavailable');
+      }
+    }
     refresh();
     const timer = setInterval(() => {
-      if (!document.hidden && ['Home', 'Library'].includes(section)) refresh();
+      if (!document.hidden && section !== 'Store') refresh();
     }, 8000);
     return () => {
       active = false;
@@ -191,6 +238,7 @@ function DiscoverView({
     };
   }, [request, section, revision]);
   useEffect(() => {
+    setAdding(false);
     setFilters({});
     setPanel(null);
     setSearch('');
@@ -211,7 +259,6 @@ function DiscoverView({
     .filter((h) => h.liked)
     .map((h) => byId.get(h.id))
     .filter(Boolean);
-  const [adding, setAdding] = useState(false);
   async function addWebsite(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -249,11 +296,14 @@ function DiscoverView({
     () => collections(catalog.movies, history, query),
     [catalog.movies, history, query],
   );
-  const update = async (id) => setHistory(await request('library', { id, liked: !saved.has(id) }));
+  const update = (id) =>
+    saveLibrary((rows) => ({
+      id,
+      liked: !rows.some((row) => row.id === id && row.liked),
+    }));
   async function watch(item) {
     try {
-      const next = await request('library', { id: item.id, progress: 0 });
-      setHistory(next);
+      await saveLibrary(() => ({ id: item.id, progress: 0 }));
     } catch {
       setMessage('Could not update viewing history');
     }
@@ -311,7 +361,7 @@ function DiscoverView({
         );
   async function toggle(item) {
     try {
-      setHistory(await request('library', { id: item.id, liked: !saved.has(item.id) }));
+      await update(item.id);
     } catch {
       setMessage('Could not update favourites');
     }
@@ -369,9 +419,9 @@ function DiscoverView({
                   <button
                     className="enqueue"
                     aria-label={'Queue ' + a.name}
-                    onClick={() => {
-                      queue(a);
-                      setMessage(a.name + ' added to queue');
+                    onClick={async () => {
+                      setMessage('');
+                      if ((await queue(a)) !== false) setMessage(a.name + ' added to queue');
                     }}
                   >
                     <ListPlus size="var(--icon-medium)" />
@@ -415,7 +465,7 @@ function DiscoverView({
     </div>
   );
   return (
-    <div className={'discover ' + (compact ? 'compact' : '')}>
+    <div ref={discover} className={'discover ' + (compact ? 'compact' : '')}>
       {!home && <h1>{section}</h1>}
       <div className="filters">
         <label>
@@ -532,15 +582,28 @@ function DiscoverView({
       {store ? (
         <>
           <div className="website-tools">
-            <button className="primary-cta" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            <button
+              ref={addToggle}
+              className="primary-cta"
+              aria-expanded={adding}
+              onClick={() => (adding ? cancelWebsite() : setAdding(true))}
+            >
               <Plus size="var(--icon-medium)" />
               {adding ? 'Cancel' : 'Add website'}
             </button>
             {adding ? (
-              <form onSubmit={addWebsite}>
+              <form
+                onSubmit={addWebsite}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return;
+                  event.preventDefault();
+                  cancelWebsite();
+                }}
+              >
                 <label>
                   Website address
                   <input
+                    autoFocus
                     name="website"
                     type="text"
                     inputMode="url"
@@ -622,7 +685,7 @@ function DiscoverView({
           {row('Recently played', libraryLists[1], false)}
           {row('On this device', localMatches, false)}
           {libraryLists.some((list) => list.length > count) && (
-            <button className="glass-btn" onClick={() => setCount((n) => n + 32)}>
+            <button className="glass-btn" onClick={showMore}>
               Show more
             </button>
           )}
@@ -660,7 +723,7 @@ function DiscoverView({
         </button>
       )}
       {!store && !library && (!home || query) && filtered.length > count && (
-        <button className="glass-btn" onClick={() => setCount((n) => n + 32)}>
+        <button className="glass-btn" onClick={showMore}>
           Show more
         </button>
       )}
