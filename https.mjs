@@ -105,6 +105,8 @@ export function prepareHttps(dataDir, ip, httpPort, port) {
     url: 'https://' + domain + ':' + port + '/remote',
     setup: {
       url: 'http://' + (ip === 'Offline' ? domain : ip) + ':' + httpPort + '/tv-os.crt',
+      guide: 'http://' + (ip === 'Offline' ? domain : ip) + ':' + httpPort + '/setup',
+      alternate: ip !== 'Offline' && leaf.checkIP(ip) ? 'https://' + ip + ':' + port + '/remote' : null,
       fingerprint: ca.fingerprint256,
     },
     certificate: ca.raw,

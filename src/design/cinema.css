@@ -7,7 +7,7 @@
   object-fit: cover;
 }
 .cinema-hero {
-  min-height: var(--cinema-height);
+  min-height: max(var(--cinema-height), var(--cinema-height-room));
 }
 .cinema-hero:before {
   background: var(--cinema-scrim);
@@ -373,5 +373,54 @@ dialog.cinema-panel {
   }
   .cinema-hero .feature-copy p {
     max-width: 86%;
+  }
+}
+
+.cinema-hero h1.long-title {
+  font-size: var(--cinema-long-title);
+}
+.cinema-hero h1:not(.long-title) {
+  -webkit-line-clamp: 1;
+}
+.cinema-hero p {
+  min-height: calc(var(--type-tv-label) * 2 * var(--type-normal));
+}
+.pending-feature .scene {
+  background: var(--cinema-loading);
+}
+.pending-feature > span {
+  height: var(--type-body);
+  width: 18%;
+  margin-block: var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+.pending-feature > span:nth-of-type(2) {
+  height: var(--cinema-title);
+  width: 34%;
+  border-radius: var(--radius-control);
+}
+.pending-feature > span:last-child {
+  width: 27%;
+}
+.trust-details .save-certificate {
+  margin-top: var(--space-sm);
+  min-height: var(--tap-min);
+}
+.trust-details p {
+  margin-block: var(--space-sm);
+}
+/* Decorative full-bleed layers extend behind the navigation. Keep hover in the carousel. */
+.spotlight .scene,
+.spotlight:before {
+  pointer-events: none;
+}
+@media (max-height: 620px) {
+  .pair-card .dialog-body {
+    padding: var(--space-lg);
+  }
+  .pair-card .trust-details {
+    padding-bottom: var(--space-sm);
+    margin-bottom: var(--space-sm);
   }
 }

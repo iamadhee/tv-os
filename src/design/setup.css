@@ -1,0 +1,132 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  line-height: var(--type-normal);
+  font-size: var(--type-body);
+}
+main {
+  max-width: var(--copy-max);
+  margin: auto;
+  padding: max(var(--space-xl), env(safe-area-inset-top)) var(--space-xl)
+    max(var(--space-lg), env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+header,
+nav,
+nav a,
+.button,
+.skip,
+summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+header {
+  font-weight: var(--weight-strong);
+  font-size: var(--type-title);
+}
+svg {
+  width: var(--icon-large);
+  color: var(--action);
+}
+header span {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: var(--type-label);
+  font-weight: var(--weight-label);
+}
+h1 {
+  font-size: var(--type-heading);
+  line-height: var(--type-tight);
+  margin: var(--space-2xl) 0 var(--space-lg);
+}
+a {
+  text-decoration: none;
+  color: var(--action);
+}
+a,
+summary {
+  cursor: pointer;
+  min-height: var(--control-height);
+  font-weight: var(--weight-title);
+}
+a:focus-visible,
+summary:focus-visible {
+  outline: var(--line) solid var(--focus);
+  outline-offset: var(--space-xxs);
+}
+nav,
+section,
+.button {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+}
+nav {
+  padding: var(--space-xs);
+}
+nav a,
+.button,
+.skip {
+  justify-content: center;
+  text-align: center;
+}
+nav a {
+  flex: 1;
+  color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+}
+nav a[aria-current] {
+  background: var(--surface-selected);
+  color: var(--text-primary);
+}
+section {
+  padding: var(--space-lg) var(--space-lg) var(--space-xs);
+}
+section p {
+  margin: var(--space-sm) 0;
+}
+p,
+li {
+  color: var(--text-secondary);
+}
+b {
+  color: var(--text-primary);
+}
+ol {
+  padding-left: var(--space-xl);
+}
+li {
+  padding-left: var(--space-xs);
+  margin-bottom: var(--space-lg);
+}
+li::marker,
+summary {
+  color: var(--action);
+}
+.button {
+  margin-bottom: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+.primary {
+  background: var(--action);
+  color: var(--on-action);
+}
+.button:active {
+  opacity: var(--opacity-muted);
+}
+summary:after {
+  margin-left: auto;
+  content: '+';
+  font-size: var(--type-title);
+}
+details[open] summary:after {
+  content: '−';
+}
+.success {
+  color: var(--success);
+  font-weight: var(--weight-strong);
+}

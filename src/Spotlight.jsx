@@ -64,17 +64,16 @@ export default function Spotlight({ go, titles, onSelect, watch }) {
   const moving = cinema && !paused && !hover && !focused && !reduced && list.length > 1;
   useEffect(() => {
     if (!moving) return;
-    const timer = setInterval(
-      () => {
-        if (
-          !document.hidden &&
-          !document.querySelector('dialog[open], .player') &&
-          root.current?.getBoundingClientRect().top >= 0
-        )
-          select((i) => (i + 1) % list.length);
-      },
-      parseFloat(getComputedStyle(root.current).getPropertyValue('--cinema-motion')),
-    );
+    const interval = Number(getComputedStyle(root.current).getPropertyValue('--cinema-interval-ms'));
+    if (!Number.isFinite(interval) || interval < 5000) return;
+    const timer = setInterval(() => {
+      if (
+        !document.hidden &&
+        !document.querySelector('dialog[open], .player') &&
+        root.current?.getBoundingClientRect().top >= 0
+      )
+        select((i) => (i + 1) % list.length);
+    }, interval);
     return () => clearInterval(timer);
   }, [moving, list.length]);
   return (
@@ -120,7 +119,7 @@ export default function Spotlight({ go, titles, onSelect, watch }) {
             {item.section}
           </span>
         )}
-        <h1>{item.name || item.title}</h1>
+        <h1 className={item.name?.length > 18 ? 'long-title' : undefined}>{item.name || item.title}</h1>
         <p>
           {item.description ||
             [item.fresh ? 'New release' : 'Featured', providers[item.service]].join(' on ')}

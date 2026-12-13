@@ -75,6 +75,7 @@ export function useCatalog(request, enabled = true) {
     items,
     guide: data.guide || [],
     movies: data.streaming || [],
+    loadingMovies: !data.streaming && !errors.includes('streaming'),
     errors,
     retry: () => retry((n) => n + 1),
     loading: [...directories, 'guide', 'streaming'].some((k) => !data[k] && !errors.includes(k)),
@@ -421,7 +422,7 @@ function DiscoverView({
         {home && catalog.movies.length > 0 && (
           <ServiceFilter selection={cinema} onClick={() => setPanel('services')} />
         )}
-        {home && countries.length > 0 && (
+        {home && !catalog.loadingMovies && countries.length > 0 && (
           <Picker
             aria-label="TV and radio country"
             value={region}
@@ -474,9 +475,23 @@ function DiscoverView({
             No titles from your services right now. Change My services to see other titles.
           </p>
         )}
-      {home && !query && !compact && (
-        <Spotlight go={go} titles={cinema.spotlight} watch={watch} onSelect={setPanel} />
-      )}
+      {home &&
+        !query &&
+        !compact &&
+        (catalog.loadingMovies ? (
+          <section
+            className="spotlight cinema-hero pending-feature"
+            aria-busy="true"
+            aria-label="Loading featured titles"
+          >
+            <div className="scene" data-current="true" aria-hidden="true" />
+            <span />
+            <span />
+            <span />
+          </section>
+        ) : (
+          <Spotlight go={go} titles={cinema.spotlight} watch={watch} onSelect={setPanel} />
+        ))}
       {panel && (
         <CinemaPanel
           panel={panel}
@@ -560,22 +575,24 @@ function DiscoverView({
           </div>
         </>
       ) : home && !query ? (
-        <>
-          {cinema.shelves.slice(0, 3).map(([title, list]) => shelf(title, list))}
-          {row('Continue playing', resume)}
-          {row(
-            'Recently played',
-            recent.filter((item) => !resume.includes(item)),
-          )}
-          {row('Favourites', favourites)}
-          {['Live TV', 'Radio', 'Music', 'Local'].map((kind) =>
-            row(
-              kind,
-              featured.filter((a) => a.kind === kind),
-            ),
-          )}
-          {cinema.shelves.slice(3).map(([title, list]) => shelf(title, list))}
-        </>
+        catalog.loadingMovies ? null : (
+          <>
+            {cinema.shelves.slice(0, 3).map(([title, list]) => shelf(title, list))}
+            {row('Continue playing', resume)}
+            {row(
+              'Recently played',
+              recent.filter((item) => !resume.includes(item)),
+            )}
+            {row('Favourites', favourites)}
+            {['Live TV', 'Radio', 'Music', 'Local'].map((kind) =>
+              row(
+                kind,
+                featured.filter((a) => a.kind === kind),
+              ),
+            )}
+            {cinema.shelves.slice(3).map(([title, list]) => shelf(title, list))}
+          </>
+        )
       ) : library ? (
         <>
           {shelf('My list', cinema.watchlist)}

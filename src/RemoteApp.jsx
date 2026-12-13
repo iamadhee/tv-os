@@ -446,7 +446,7 @@ export default function RemoteApp() {
 
         {status?.signingIn ? (
           <section className="remote-now">
-            <span>Google sign-in</span>
+            <span>{status.signInProvider === 'spotify' ? 'Spotify' : 'Google'} sign-in</span>
             <strong>Close sign-in window to return</strong>
           </section>
         ) : desktop ? (
@@ -776,18 +776,21 @@ export default function RemoteApp() {
           )}
           {panel === 'power' && (
             <div className="remote-power">
-              <button
-                disabled={status?.signingIn}
-                onClick={async () => {
-                  if (await command('sign-in', {})) {
-                    setPanel(null);
-                    refreshStatus();
-                  }
-                }}
-              >
-                <UserRound size="var(--icon-medium)" />
-                Google sign-in
-              </button>
+              {['Google', 'Spotify'].map((name) => (
+                <button
+                  key={name}
+                  disabled={status?.signingIn}
+                  onClick={async () => {
+                    if (await command('sign-in', { provider: name.toLowerCase() })) {
+                      setPanel(null);
+                      refreshStatus();
+                    }
+                  }}
+                >
+                  <UserRound size="var(--icon-medium)" />
+                  {name} sign-in
+                </button>
+              ))}
               <button
                 onClick={() => {
                   refreshStatus();

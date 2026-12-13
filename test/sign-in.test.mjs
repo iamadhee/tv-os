@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createBrowser } from '../browser.mjs';
+import { createBrowser, loginDestination } from '../browser.mjs';
 import { browserExecutable } from '../config.mjs';
 
 test('Sign-in releases TV Chrome and restores the same profile after a manual window closes', async (t) => {
@@ -41,4 +41,18 @@ esac
   ]);
   assert(!tv.signingIn);
   assert((await tv.status()).fullscreen);
+});
+
+test('Spotify login uses a fresh browser flow only on the correct service', () => {
+  const spotify = 'https://open.spotify.com';
+  const login = 'https://accounts.spotify.com/en/login?continue=example';
+  assert.equal(loginDestination(spotify, login), 'spotify');
+  assert.equal(loginDestination(spotify, 'https://accounts.spotify.com/login'), 'spotify');
+  assert.equal(loginDestination(spotify, 'https://accounts.spotify.com.evil.example/en/login'), null);
+  assert.equal(loginDestination('https://example.org', login), null);
+  assert.equal(loginDestination(spotify, 'https://accounts.spotify.com/authorize'), null);
+  assert.equal(
+    loginDestination('https://www.youtube.com', 'https://accounts.google.com/v3/signin/identifier'),
+    'google',
+  );
 });

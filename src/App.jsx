@@ -200,7 +200,7 @@ export default function App() {
             width: 240,
           }));
         const setupQr =
-          data.setup && (await QRCode.toDataURL(data.setup.url, { margin: 2, width: 240 }));
+          data.setup && (await QRCode.toDataURL(data.setup.guide, { margin: 2, width: 240 }));
         if (!controller.signal.aborted) setPairing({ ...data, qr, setupQr });
       } catch (error) {
         if (!controller.signal.aborted) setPairError(error.message);
@@ -539,7 +539,7 @@ export default function App() {
           <button
             className="glass-btn icon-only"
             aria-label="Google sign-in"
-            title="Google sign-in"
+            title="Google and Spotify sign-in"
             onClick={() => setSignIn(true)}
           >
             <UserRound size="var(--icon-medium)" />
@@ -823,25 +823,31 @@ export default function App() {
       {signIn && (
         <Dialog className="modal-card" label="account-heading" onClose={() => setSignIn(false)}>
           <div className="modal-header">
-            <h2 id="account-heading">Google sign-in</h2>
+            <h2 id="account-heading">Sign in on this TV</h2>
             <button aria-label="Close" className="icon-btn-tiny" onClick={() => setSignIn(false)}>
               <X size="var(--icon-medium)" />
             </button>
           </div>
           <p>
-            Sign in directly in a regular browser window using your TV profile. Close that window when
-            you finish to return to TV Home.
+            Choose the service you want to use. Finish signing in with a local keyboard in the separate
+            browser window, then close it and reopen the app from Home.
           </p>
-          <button
-            className="primary-cta"
-            onClick={() =>
-              request('sign-in', {}).catch(() =>
-                setSignInError('Could not open the browser. Try again.'),
-              )
-            }
-          >
-            Open Google sign-in
-          </button>
+          <div className="cinema-actions">
+            {['Google', 'Spotify'].map((name) => (
+              <button
+                key={name}
+                className="primary-cta"
+                onClick={() =>
+                  request('sign-in', { provider: name.toLowerCase() }).catch(() =>
+                    setSignInError('Could not open the browser. Try again.'),
+                  )
+                }
+              >
+                Open {name} sign-in
+              </button>
+            ))}
+          </div>
+          <p>For Spotify, choose Continue with Google in the Spotify window.</p>
           {signInError && <p role="alert">{signInError}</p>}
         </Dialog>
       )}
@@ -871,24 +877,38 @@ export default function App() {
                   <div className="pair-details trust-details">
                     <img
                       src={pairing.setupQr}
-                      alt="Download the public TV OS certificate"
+                      alt="Scan for Android and iPhone setup instructions"
                       width="160"
                       height="160"
                     />
                     <div>
-                      <strong>1 · Trust this TV once</strong>
+                      <strong>1 · Set up Android or iPhone</strong>
                       <p>
-                        Download the certificate. Verify its SHA-256 fingerprint before trusting it. On
-                        iPhone, enable full trust in Certificate Trust Settings.
+                        Scan on the same Wi-Fi for installation steps. Compare the file’s SHA-256
+                        fingerprint here before trusting it. If you can’t check it, save it on this
+                        computer and transfer it directly.
                       </p>
                       <code>{pairing.setup.fingerprint}</code>
+                      <button
+                        className="glass-btn save-certificate"
+                        onClick={() => {
+                          const link = document.createElement('a');
+                          link.href = '/tv-os.crt';
+                          link.download = 'tv-os.crt';
+                          link.click();
+                        }}
+                      >
+                        Save certificate
+                      </button>
                     </div>
                   </div>
                 )}
                 <div className="pair-details">
                   <img src={pairing.qr} alt="Scan to pair your phone remote" width="224" height="224" />
                   <div>
-                    <strong>{pairing.setup ? '2 · Pair over HTTPS' : 'Scan on the same network'}</strong>
+                    <strong>
+                      {pairing.setup ? '2 · Scan after setup to pair' : 'Scan on the same network'}
+                    </strong>
                     <p>
                       To pair manually, open <strong>{pairing.url}</strong> and enter this key.
                     </p>

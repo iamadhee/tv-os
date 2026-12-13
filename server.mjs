@@ -1,3 +1,4 @@
+import { serveSetup } from './setup.mjs';
 import http from 'node:http';
 import https from 'node:https';
 import { prepareHttps } from './https.mjs';
@@ -313,6 +314,7 @@ async function getStatus() {
     field: current ? await browser.field().catch(() => null) : null,
     player: current?.player || null,
     signingIn: browser.signingIn,
+    signInProvider: browser.signInProvider,
     tvOpen: Boolean(current),
     tvFullscreen: current?.fullscreen ?? false,
     currentApp: currentApp || null,
@@ -415,17 +417,10 @@ async function handle(req, res) {
   );
   const route = (req.url || '/').split('?')[0];
   const local = !req.socket.encrypted && isLocal(req);
+  if (serveSetup(req, res, tls, route)) return;
   if (tls && !local && !req.socket.encrypted) {
-    if (route === '/tv-os.crt' && req.method === 'GET') {
-      res.writeHead(200, {
-        'Content-Type': 'application/x-x509-ca-cert',
-        'Content-Disposition': 'attachment; filename="tv-os.crt"',
-        'Cache-Control': 'no-store',
-      });
-      return res.end(tls.certificate);
-    }
     if (req.method === 'GET' && ['/', '/remote', '/remote/'].includes(route)) {
-      res.writeHead(302, { Location: tls.url, 'Cache-Control': 'no-store' });
+      res.writeHead(302, { Location: '/setup#start', 'Cache-Control': 'no-store' });
       return res.end();
     }
     return sendJson(res, 403, { error: 'Use the HTTPS remote and pair again' });
@@ -620,7 +615,10 @@ async function handle(req, res) {
     }
 
     if (route === '/api/sign-in' && req.method === 'POST') {
-      await browser.signIn();
+      const { provider = 'google' } = await readBody(req);
+      if (!['google', 'spotify'].includes(provider))
+        return sendJson(res, 400, { error: 'Unknown sign-in provider' });
+      await browser.signIn(provider);
       return sendJson(res, 200, { ok: true });
     }
     if (route === '/api/launch' && req.method === 'POST') {

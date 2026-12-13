@@ -10,9 +10,11 @@ Open **Store** on the TV or phone to install IMDb or another curated web app. Us
 
 The remote sends edits as you type. Focus a field, then tap **Keyboard**. The phone requests the field layout without reading its contents. For desktop hints, the host needs Python 3 with PyGObject and AT-SPI. Use the keyboard layout picker for fields that lack accessible metadata, including some embedded frames. Choose **Private** for sensitive entries.
 
-## Sign in to Google
+## Sign in with Google or Spotify
 
-Choose the user icon on TV Home, then **Open Google sign-in**. On the phone, use **Remote settings → Google sign-in**. TV OS releases its fullscreen browser and opens a normal browser window using the dedicated TV profile. Complete any browser setup and sign in directly on the computer. Close the sign-in window to bring back TV Home, then open YouTube or the desired service again.
+For Spotify, choose **Log in** in the web player or use **Remote settings → Spotify sign-in**. In the separate browser, choose **Continue with Google** if [Google is linked to your Spotify account](https://support.spotify.com/us/article/google-login-help/). For YouTube, use **Remote settings → Google sign-in**. Both options are also available from the user icon on TV Home.
+
+TV OS releases its fullscreen browser and opens a normal browser window using the dedicated TV profile. Complete any browser setup and sign in directly on the computer. Close the sign-in window to bring back TV Home, then open YouTube or the desired service again.
 
 [Google may reject software-controlled browsers](https://support.google.com/accounts/answer/7675428?hl=en). The sign-in window has no TV debugging connection. TV OS leaves account verification to Google. Use a local keyboard for passwords. Anyone with access to the shared TV profile may be able to use its signed-in services.
 
@@ -43,14 +45,14 @@ Directory entries change. Individual streams may be offline, region-restricted, 
 
 The host needs Linux, Node.js 22.13 or later, and an installed desktop Chromium-family browser. Chrome is the browser used for local verification. Streaming sites handle their own accounts, playback, regional availability, and DRM. Some sites and Chromium builds have different playback support.
 
-For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.0_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
+For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.1_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
 
 For a user installation from a checkout, run the following commands.
 
 ```sh
 npm ci
 npm pack
-npm install --global ./tv-os-2.3.0.tgz
+npm install --global ./tv-os-2.3.1.tgz
 ```
 
 To update, install the new archive and restart the host. Use `npm uninstall --global tv-os` to remove the npm installation. Both uninstall methods preserve user data.
@@ -67,7 +69,7 @@ In a second terminal, run:
 tv-os open
 ```
 
-For encrypted phone control, [set up HTTPS](docs/https.md) before pairing. Choose **Phone remote** on TV Home and scan the QR code from a phone on the same network. The app list syncs from TV Home. You can also paste any HTTP or HTTPS link into the remote's **Apps** panel. Use **Home** to go back to the launcher.
+For encrypted phone control, [set up HTTPS](docs/https.md) before pairing. Choose **Phone remote** on TV Home. On the same Wi-Fi, scan the setup code for Android or iPhone instructions. Check the secure connection, then scan the pairing code. If using an HTTP-only host, there is one pairing code. The app list syncs from TV Home. You can also paste any HTTP or HTTPS link into the remote's **Apps** panel. Use **Home** to go back to the launcher.
 
 For local-only operation, use `tv-os serve` without `--lan`. The host then listens on loopback. A phone cannot pair until you enable LAN listening. On a multi-interface host, set `TV_OS_REMOTE_URL` if the automatically selected IPv4 address is unreachable from your phone.
 

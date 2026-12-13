@@ -159,20 +159,22 @@ try {
   );
   assert(await tv.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (process.env.TV_OS_OFFLINE !== '1') {
-    await tv.mouse.move(0, 0);
+    await tv.mouse.move(0, 710);
     await tv.emulateMedia({ reducedMotion: 'no-preference' });
     await tv.evaluate(() => window.scrollTo(0, 0));
     const feature = tv.locator('.cinema-hero h1');
     const first = await feature.textContent();
+    const started = Date.now();
     await tv.waitForFunction(
       (name) => document.querySelector('.cinema-hero h1')?.textContent !== name,
       first,
       { timeout: 15500 },
     );
+    assert(Date.now() - started >= 8000, 'A feature must stay still long enough to read');
     await tv.getByRole('button', { name: 'Pause slideshow' }).click();
     const paused = await feature.textContent();
     await tiles.first().focus();
-    await tv.mouse.move(0, 0);
+    await tv.mouse.move(0, 710);
     await tv.waitForTimeout(9600);
     assert.equal(await feature.textContent(), paused);
     const matches = (await api('catalog/streaming')).filter((t) => t.name === paused);
@@ -184,6 +186,68 @@ try {
     assert((await api('library')).some((h) => h.played && h.title?.name === paused));
     console.log('Slideshow rotation, pause, provider title link and recent history passed');
   }
+  if (process.env.TV_OS_OFFLINE === '1') {
+    // Hold the source until the first paint. A production CSS minifier once changed
+    // the slideshow's time unit and caused titles to rotate several times a second.
+    let release;
+    const ready = new Promise((resolve) => {
+      release = resolve;
+    });
+    await tv.route('**/api/catalog/streaming', async (route) => {
+      await ready;
+      await route.fulfill({
+        json: ['First feature', 'Second feature'].map((name, i) => ({
+          id: 'ott-fixture' + i,
+          service: 'netflix',
+          name,
+          kind: 'Movie',
+          charts: [],
+          image: '/tv-fjord.webp',
+          backdrop: '/tv-fjord.webp',
+          url: 'https://www.netflix.com/title/' + i,
+        })),
+      });
+    });
+    await tv.emulateMedia({ reducedMotion: 'no-preference' });
+    await tv.reload({ waitUntil: 'domcontentloaded' });
+    await tv.locator('.pending-feature').waitFor();
+    await tv.evaluate(() => document.fonts.ready);
+    await tv.waitForTimeout(500);
+    const position = () =>
+      tv.evaluate(() => [
+        document.querySelector('.filters').getBoundingClientRect().left,
+        document.querySelector('.app-rail').getBoundingClientRect().top,
+      ]);
+    const initial = await position();
+    release();
+    await tv.locator('.cinema-hero h1').waitFor();
+    await tv.mouse.move(0, 710);
+    await tv.waitForTimeout(1200);
+    assert.equal(await tv.locator('.cinema-hero h1').textContent(), 'First feature');
+    assert.deepEqual(await position(), initial);
+    console.log('Cold start keeps Home controls still with a delayed feed');
+    await tv.getByRole('button', { name: 'Google sign-in', exact: true }).click();
+    await tv.getByRole('button', { name: 'Open Google sign-in' }).click();
+    await wait((s) => s.signInProvider === 'google' && !s.tvOpen);
+    await wait((s) => !s.signingIn && s.tvFullscreen);
+    await tv.keyboard.press('Escape');
+  }
+  await click('Remote settings');
+  await click('Spotify sign-in');
+  await wait((s) => s.signInProvider === 'spotify' && !s.tvOpen);
+  await wait((s) => !s.signingIn && s.tvFullscreen);
+  const manual = readFileSync(process.env.TV_OS_DATA_DIR + '/manual-window', 'utf8');
+  assert.match(manual, /https:\/\/accounts\.spotify\.com\/en\/login/);
+  assert.doesNotMatch(manual, /--remote-debugging|--app=/);
+  if (process.env.TV_OS_OFFLINE !== '1') {
+    await api('launch', { url: 'https://open.spotify.com/' });
+    await wait((s) => s.currentApp === 'Spotify');
+    await api('launch', { url: 'https://accounts.spotify.com/en/login' });
+    await wait((s) => s.signInProvider === 'spotify' && !s.tvOpen);
+    await wait((s) => !s.signingIn && s.tvFullscreen);
+  }
+  await p.getByText('Connected', { exact: true }).first().waitFor();
+  console.log('Browser handoff, Spotify login and fullscreen return passed');
   await tv.close();
   console.log('phone and TV layout, artwork, directional focus and reduced motion passed');
   await click('Store');

@@ -28,10 +28,34 @@ export const supportedKeys = new Set([
   'play_pause',
 ]);
 
+const signInUrls = {
+  google: 'https://accounts.google.com/',
+  spotify: 'https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F',
+};
+
+// Only intercept a deliberate login from a known app. Start a fresh sign-in, never forward OAuth parameters.
+export function loginDestination(previousOrigin, address) {
+  const url = URL.parse(address);
+  if (!url) return null;
+  if (
+    previousOrigin === 'https://open.spotify.com' &&
+    url.origin === 'https://accounts.spotify.com' &&
+    /^\/(?:[a-zA-Z-]+\/)?login\/?$/.test(url.pathname)
+  )
+    return 'spotify';
+  if (
+    ['https://www.youtube.com', 'https://music.youtube.com'].includes(previousOrigin) &&
+    url.origin === 'https://accounts.google.com' &&
+    /^\/(?:ServiceLogin|signin|v3\/signin)(?:\/|$)/.test(url.pathname)
+  )
+    return 'google';
+  return null;
+}
+
 export function createBrowser({ executable, profileDir, homeUrl }) {
   let browser;
   let owned;
-  let signingIn = false;
+  let signingIn = null;
   let page;
   let queue = Promise.resolve();
   let cursor;
@@ -77,6 +101,22 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
       child.once('exit', resolve);
       child.once('error', resolve);
     });
+    let lastOrigin = URL.parse(initialUrl)?.origin;
+    let handingOff = false;
+    function observeTarget(target) {
+      if (browser !== connection || !page || signingIn || handingOff || target?.type !== 'page') return;
+      const main = target.targetId === page.targetId;
+      if (!main && target.openerId !== page.targetId) return;
+      const provider = loginDestination(lastOrigin, target.url);
+      if (provider) {
+        handingOff = true;
+        controller.signIn(provider).catch(() => {
+          handingOff = false;
+          console.error('Unable to start browser sign-in');
+        });
+      } else if (main && target.url.startsWith('https://')) lastOrigin = URL.parse(target.url)?.origin;
+      else if (main && target.url.startsWith('http://')) lastOrigin = null;
+    }
     let requestId = 0;
     let buffer = '';
     const pending = new Map();
@@ -141,6 +181,8 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
       while ((end = buffer.indexOf('\0')) !== -1) {
         const message = JSON.parse(buffer.slice(0, end));
         buffer = buffer.slice(end + 1);
+        if (message.method === 'Target.targetInfoChanged' || message.method === 'Target.targetCreated')
+          observeTarget(message.params.targetInfo);
         const request = pending.get(message.id);
         if (!request) continue;
         pending.delete(message.id);
@@ -163,6 +205,10 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
           });
           page = { ...target, sessionId };
           cursor = undefined;
+          await connection.send('Target.setDiscoverTargets', {
+            discover: true,
+            filter: [{ type: 'page' }],
+          });
           await show();
           return;
         }
@@ -216,34 +262,38 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
     });
   }
 
-  return {
+  const controller = {
     get signingIn() {
+      return Boolean(signingIn);
+    },
+    get signInProvider() {
       return signingIn;
     },
-    signIn() {
+    signIn(provider = 'google') {
       return serial(async () => {
         if (signingIn) return;
-        signingIn = true;
+        if (!Object.hasOwn(signInUrls, provider)) throw Error('Unknown sign-in provider');
+        signingIn = provider;
         try {
           // Release the profile lock before opening an ordinary user-controlled browser.
           if (owned) await owned.shutdown();
           const child = spawn(
             executable,
-            [`--user-data-dir=${profileDir}`, '--new-window', 'https://accounts.google.com/'],
+            [`--user-data-dir=${profileDir}`, '--new-window', signInUrls[provider]],
             { stdio: 'ignore' },
           );
           await new Promise((resolve, reject) => {
             child.once('error', reject);
             child.once('spawn', resolve);
             child.once('exit', () => {
-              signingIn = false;
+              signingIn = null;
               this.launch(homeUrl, { focus: true }).catch((error) =>
                 console.error('Return to TV Home:', error.message),
               );
             });
           });
         } catch (error) {
-          signingIn = false;
+          signingIn = null;
           throw error;
         }
       });
@@ -377,4 +427,5 @@ export function createBrowser({ executable, profileDir, homeUrl }) {
       });
     },
   };
+  return controller;
 }

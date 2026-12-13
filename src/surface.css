@@ -1147,3 +1147,14 @@ body:has(.remote-shell) {
 .remote-sheet .compact .store-grid button {
   min-height: var(--tap-min);
 }
+@media (orientation: landscape) and (max-height: 550px) and (max-width: 650px) {
+  .remote-shell .remote-primary-row button {
+    flex-direction: column;
+    font-size: var(--type-caption);
+    gap: var(--space-xxs);
+  }
+  .remote-shell .remote-primary-row button svg {
+    width: var(--icon-small);
+    height: var(--icon-small);
+  }
+}

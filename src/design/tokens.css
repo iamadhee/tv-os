@@ -315,5 +315,13 @@
   --cinema-card-icon: clamp(18px, 1.55vw, 34px);
   --cinema-portrait: min(41vw, 260px);
   --cinema-brand: clamp(28px, 2.4vw, 48px);
-  --cinema-motion: 9000ms;
+  /* Unitless milliseconds for the JS clock, unaffected by CSS time normalization. */
+  --cinema-interval-ms: 9000;
+  --cinema-long-title: calc(var(--cinema-title) * 0.72);
+  --cinema-loading: linear-gradient(120deg, var(--bg-base) 28%, var(--surface-tint));
+  --cinema-height-room: calc(
+    var(--space-6xl) + var(--space-2xl) + var(--cinema-brand) + var(--cinema-long-title) * 2 *
+      var(--type-tight) + var(--space-tv-md) * 2 + var(--type-tv-label) * 2 * var(--type-normal) +
+      var(--space-tv-lg) + var(--primary-cta-min-height)
+  );
 }
