@@ -43,7 +43,7 @@ export default function Picker({ 'aria-label': label, children, value, onChange 
         type="button"
         ref={trigger}
         className="picker"
-        aria-label={label}
+        aria-label={selected?.text && selected.text !== label ? label + ', ' + selected.text : label}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}

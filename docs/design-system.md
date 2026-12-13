@@ -4,7 +4,7 @@ The TV is for choosing and watching. The remote is for controlling playback with
 
 ## Visual language
 
-- Use one photographic scene, a short headline and one primary action on Home. Keep the subject clear of left-aligned copy. The hero shade protects text from highlights. Let viewers advance scenes themselves.
+- Use one photographic scene, a short headline and one primary action on Home. Keep the subject clear of left-aligned copy. The hero shade protects text from highlights. Provide previous, next and pause controls for streaming features. Pause rotation during keyboard focus, hover, playback, dialogs and reduced motion. Keep offline scenes manual.
 - Use the darkest surface for the canvas. Raise controls and panels one surface level at a time. Reserve the light action fill for the current destination or primary action. Use the focus outline independently so the user can see both selection and keyboard position.
 - Use Google Sans Flex with TV display, heading, body and label roles for across-room reading. Handheld controls use the compact type scale. Keep labels short and show the full title in accessible names.
 - Use pills for actions, rounded square frames for apps and wide cards for channels. Fit station marks inside a neutral plate. Preserve their aspect ratio and show the station name when artwork fails. Follow [artwork provenance](app-artwork.md).

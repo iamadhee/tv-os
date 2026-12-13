@@ -224,7 +224,7 @@
   --queue-max-width: 480px;
   --queue-max-height: 52vh;
   --expanded-queue-size: 115px;
-  --phone-sections-button-min-height: 41px;
+  --phone-sections-button-min-height: 44px;
   --remote-playing-input-width: 90px;
   --remote-sheet-browse-width: min(620px, 100%);
   --compact-store-grid-article-span-width: 30px;
@@ -242,7 +242,7 @@
   --dialog-open-backdrop-filter: blur(12px);
   --filters-label-type: clamp(15px, 1.04vw, 24px);
   --discover-backdrop-filter: blur(20px);
-  --tap-min: 42px;
+  --tap-min: 44px;
   --filters-select-max-width: 220px;
   --spotlight-min-height: clamp(310px, 40vh, 680px);
   --scene-size: 70px;
@@ -291,10 +291,29 @@
   --picker-width-tv: 92vw;
   --phone-edge: clamp(8px, 1.8dvh, 18px);
   --phone-gap: clamp(5px, 1.25dvh, 14px);
-  --phone-hit: clamp(42px, 6.2dvh, 56px);
+  --phone-hit: clamp(44px, 6.2dvh, 56px);
   --phone-pad-limit: min(78vw, 34dvh, 340px);
   --phone-wide-limit: 890px;
   --wide-pad: 100cqw;
   --wide-pad-height: calc(100cqh - 54px);
   --keyboard-inset: 0px;
+}
+
+:root {
+  --cinema-scrim:
+    linear-gradient(180deg, #050811dc, transparent 35%, transparent 57%, var(--bg-base) 97%),
+    linear-gradient(90deg, var(--bg-base) 29%, #0b0d11c9 39%, #0b0d1152 54%, transparent 73%);
+  --cinema-copy: min(47vw, 62rem);
+  --cinema-title: clamp(40px, 4.35vw, 100px);
+  --cinema-height: clamp(365px, 43vh, 750px);
+  --cinema-dialog-width: min(92vw, 620px);
+  --cinema-detail-height: min(36dvh, 310px);
+  --cinema-rail-card: clamp(202px, 19vw, 520px);
+  --cinema-cover: min(71vw, 2400px);
+  --cinema-hover-shadow: 0 0 0 3px var(--focus), 0 10px 24px var(--veil-dark);
+  --cinema-art-bg: linear-gradient(135deg, var(--surface-tint), var(--surface-raised));
+  --cinema-card-icon: clamp(18px, 1.55vw, 34px);
+  --cinema-portrait: min(41vw, 260px);
+  --cinema-brand: clamp(28px, 2.4vw, 48px);
+  --cinema-motion: 9000ms;
 }

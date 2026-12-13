@@ -10,6 +10,7 @@ import './media.css';
 import './surface.css';
 import './design/picker.css';
 import './design/interactions.css';
+import './design/cinema.css';
 
 const isRemote = window.location.pathname.startsWith('/remote');
 

@@ -1,0 +1,377 @@
+.scene {
+  overflow: hidden;
+}
+.scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cinema-hero {
+  min-height: var(--cinema-height);
+}
+.cinema-hero:before {
+  background: var(--cinema-scrim);
+}
+.cinema-hero .scene img {
+  margin-left: auto;
+  display: block;
+  width: var(--cinema-cover);
+  object-position: center top;
+}
+.scene img[hidden] {
+  display: none;
+}
+.cinema-hero .scene .poster-scene {
+  object-fit: contain;
+  width: 50%;
+}
+.cinema-hero .feature-copy {
+  width: var(--cinema-copy);
+}
+.cinema-hero h1,
+.cinema-hero p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: balance;
+  overflow: hidden;
+}
+.cinema-hero h1 {
+  font-size: var(--cinema-title);
+}
+.cinema-hero p {
+  line-height: var(--type-normal);
+  font-size: var(--type-tv-label);
+  color: var(--text-secondary);
+  max-width: 95%;
+}
+.service {
+  display: inline-flex;
+  gap: var(--space-sm);
+  align-items: center;
+  font-weight: var(--weight-title);
+}
+.service img.brand-icon {
+  width: var(--cinema-brand);
+  height: var(--cinema-brand);
+}
+.feature-copy > span:has(.service) {
+  color: var(--text-secondary);
+  font-size: var(--type-tv-label);
+  gap: var(--space-lg);
+}
+.feature-copy .service {
+  color: var(--text-primary);
+}
+.cinema-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+.cinema-actions button,
+.cinema-info .primary-cta,
+.service-list button,
+.details,
+.save-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  border: 0;
+}
+.cinema-actions .details,
+.save-title {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border-radius: var(--radius-pill);
+  min-height: var(--primary-cta-min-height);
+  padding-inline: var(--space-xl);
+  font-weight: var(--weight-title);
+  font-size: var(--primary-cta-type);
+}
+.cinema-actions .details:hover,
+.save-title:hover,
+.service-filter:hover {
+  background: var(--surface-hover);
+}
+.cinema-shelf .rail {
+  grid-auto-columns: var(--cinema-rail-card);
+}
+.title-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  scroll-snap-align: start;
+  scroll-margin: var(--space-md);
+  background: none;
+  border: 0;
+  text-align: left;
+  padding: 0;
+  min-width: 0;
+  border-radius: var(--radius-card);
+}
+.cinema-art {
+  width: 100%;
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: var(--art-border-radius);
+  overflow: hidden;
+  background: var(--cinema-art-bg);
+  transition:
+    box-shadow var(--motion-focus),
+    scale var(--motion-focus) var(--ease);
+}
+.cinema-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.portrait-art img {
+  object-position: center 30%;
+}
+.title-card:is(:hover, :focus-visible) .cinema-art {
+  box-shadow: var(--cinema-hover-shadow);
+  scale: var(--focus-scale);
+}
+.title-card:focus-visible:not(.load-titles) {
+  outline: none;
+}
+.title-label {
+  font-size: var(--media-open-strong-type);
+  font-weight: var(--weight-title);
+  margin-top: var(--space-sm);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.title-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--text-secondary);
+  font-size: var(--media-caption);
+}
+.title-meta .brand-icon {
+  width: var(--cinema-card-icon);
+  height: var(--cinema-card-icon);
+}
+.load-titles {
+  background: var(--surface-raised);
+  justify-content: center;
+  align-items: center;
+  font-size: var(--type-body);
+}
+dialog.cinema-panel {
+  width: var(--cinema-dialog-width);
+  padding: 0;
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 0;
+  border-radius: var(--radius-panel);
+  max-height: var(--picker-limit);
+  overscroll-behavior: contain;
+}
+.cinema-panel .dialog-body {
+  padding: 0;
+  position: relative;
+}
+.cinema-panel .cinema-close {
+  position: absolute;
+  right: var(--space-lg);
+  top: var(--space-lg);
+  background: var(--surface-inset);
+  z-index: 1;
+}
+.cinema-panel .cinema-art {
+  border-radius: 0;
+  max-height: var(--cinema-detail-height);
+}
+.cinema-panel .portrait-art img {
+  object-fit: contain;
+}
+.cinema-info {
+  padding: var(--space-2xl);
+}
+.cinema-info h2 {
+  font-size: var(--type-heading);
+  letter-spacing: var(--tracking-title);
+  margin: var(--space-sm) 0;
+}
+.cinema-info p {
+  color: var(--text-secondary);
+  font-size: var(--type-body);
+  line-height: var(--type-normal);
+}
+.cinema-info .cinema-actions button,
+.cinema-info > .primary-cta {
+  font-size: var(--type-body);
+  padding: 0 var(--space-lg);
+  min-height: var(--control-large);
+}
+.service-list {
+  display: grid;
+  gap: var(--space-sm);
+  margin-block: var(--space-lg);
+}
+.service-list button {
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  padding: var(--space-md) var(--space-lg);
+  justify-content: space-between;
+}
+.service-list button[aria-pressed='true'] {
+  background: var(--surface-selected);
+}
+.service-list button:hover {
+  background: var(--surface-hover);
+}
+.compact .app-rail {
+  grid-auto-columns: 27%;
+}
+.compact .app-rail .orb {
+  max-width: 100%;
+}
+.compact .cinema-shelf .rail {
+  grid-auto-columns: 60%;
+}
+.compact .title-label {
+  font-size: var(--type-label);
+}
+.compact .title-meta {
+  font-size: var(--type-caption);
+}
+.compact .filters .service-filter {
+  min-width: fit-content;
+}
+@media (max-width: 1190px) {
+  .cinema-hero .feature-copy {
+    padding-top: var(--space-3xl);
+  }
+}
+@media (max-width: 940px) {
+  .cinema-hero .feature-copy {
+    width: 90%;
+    padding-top: 0;
+  }
+  .cinema-hero .scene img {
+    width: 100%;
+  }
+  .cinema-hero:before {
+    background: var(--hero-shade);
+  }
+  .cinema-hero .feature-picker {
+    bottom: var(--space-xs);
+  }
+  .cinema-actions {
+    gap: var(--space-sm);
+  }
+  .cinema-shelf .rail {
+    grid-auto-columns: var(--cinema-portrait);
+  }
+}
+@media (max-width: 440px) {
+  .cinema-info {
+    padding: var(--space-lg);
+  }
+  .cinema-info .cinema-actions button {
+    flex: 1 0 auto;
+  }
+}
+.skip-link {
+  position: fixed;
+  top: var(--space-lg);
+  left: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  z-index: 10;
+  border-radius: var(--radius-pill);
+  color: var(--on-action);
+  background: var(--action);
+  translate: 0 -200%;
+}
+.skip-link:focus {
+  translate: none;
+}
+.library-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-sm);
+  margin: var(--space-3xl) auto;
+  padding: var(--space-4xl) var(--space-xl);
+  background: var(--cinema-art-bg);
+  border-radius: var(--radius-panel);
+  max-width: var(--copy-max);
+}
+.library-empty h2 {
+  font-size: var(--type-title);
+  margin: 0;
+}
+.library-empty p {
+  margin: 0 0 var(--space-md);
+  color: var(--text-secondary);
+  line-height: var(--type-normal);
+}
+.website-tools form label {
+  display: grid;
+  gap: var(--space-xs);
+  font-size: var(--type-label);
+  min-width: 0;
+}
+.website-tools form {
+  align-items: end;
+}
+.remote-sheet.browse .phone-sections {
+  margin-bottom: var(--space-lg);
+}
+.remote-sheet.browse header {
+  background: var(--surface);
+  padding-top: var(--space-lg);
+}
+.remote-sheet.browse :is(button, input) {
+  scroll-margin-block: var(--space-6xl);
+}
+.tv-shell:has(.player:not(.expanded)) :is(button, input) {
+  scroll-margin-bottom: var(--pair-top);
+}
+.player .transport button,
+.remote-icon,
+.icon-btn-tiny,
+.favourite,
+.enqueue {
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+}
+@media (max-width: 940px) {
+  .compact .cinema-shelf .rail {
+    grid-auto-columns: 60%;
+  }
+  .compact .app-rail {
+    grid-auto-columns: 26%;
+  }
+}
+@media (min-width: 941px) {
+  .discover:has(.cinema-hero) .filters {
+    left: 0;
+    right: auto;
+    justify-content: flex-start;
+  }
+  .discover:has(.cinema-hero) .filters :is(label, .picker) {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+  .cinema-hero {
+    padding-top: var(--space-6xl);
+  }
+  .cinema-hero .feature-copy {
+    padding-top: 0;
+  }
+  .cinema-hero .feature-copy p {
+    max-width: 86%;
+  }
+}

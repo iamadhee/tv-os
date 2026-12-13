@@ -78,6 +78,7 @@ export default function Player({ session, setSession, request, refresh, control 
     else if (key === 'repeat') setSession({ ...session, repeat: !repeat });
     else if (key === 'seek' && !live && Number.isFinite(value))
       el.currentTime = Math.max(0, Math.min(duration, value));
+    else if (key === 'back' && show) setShow(false);
     else if (key === 'back' && full) setFull(false);
     else return false;
     return true;
@@ -156,6 +157,7 @@ export default function Player({ session, setSession, request, refresh, control 
       if (el.readyState) {
         clearTimeout(timer);
         setState('Paused');
+        if (!live && !el.ended && el.currentTime > 0) save(el.currentTime);
       }
     };
     el.onwaiting = () => {
@@ -189,7 +191,8 @@ export default function Player({ session, setSession, request, refresh, control 
     start();
     navigator.mediaDevices
       ?.enumerateDevices()
-      .then((devices) => setOutputs(devices.filter((d) => d.kind === 'audiooutput' && d.label)));
+      .then((devices) => setOutputs(devices.filter((d) => d.kind === 'audiooutput' && d.label)))
+      .catch(() => setOutputs([]));
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -209,6 +212,7 @@ export default function Player({ session, setSession, request, refresh, control 
   return (
     <aside className={'player ' + (full ? 'expanded' : '')} aria-label="Now playing">
       <video
+        aria-label={item.name}
         ref={video}
         playsInline
         onEnded={() => (repeat ? setRetry((v) => v + 1) : step(1))}
@@ -286,10 +290,10 @@ export default function Player({ session, setSession, request, refresh, control 
             ))}
           </Picker>
         )}
-        <button aria-label="Queue" onClick={() => setShow(!show)}>
+        <button aria-label="Queue" aria-expanded={show} onClick={() => setShow(!show)}>
           <ListMusic />
         </button>
-        <button aria-label="Expand player" onClick={() => action('expand')}>
+        <button aria-label={full ? 'Minimize player' : 'Expand player'} onClick={() => action('expand')}>
           <Maximize />
         </button>
         <button aria-label="Stop" onClick={() => action('stop')}>

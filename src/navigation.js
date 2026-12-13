@@ -4,15 +4,18 @@ export function navigate(event) {
   const direction = event.key.slice(5);
   const horizontal = ['Right', 'Left'].includes(direction);
   const sign = ['Left', 'Up'].includes(direction) ? -1 : 1;
-  const root = document.querySelector('dialog[open], .player.expanded') || document;
+  const root =
+    [...document.querySelectorAll('dialog[open]')].at(-1) ||
+    document.querySelector('.player.expanded') ||
+    document;
   const controls = [...root.querySelectorAll('button:not(:disabled),input,select')].filter(
     (el) => el.offsetWidth,
   );
   const active = document.activeElement;
   const rect = active.getBoundingClientRect();
   const row = active.closest('.rail');
-  if (horizontal && row && active.matches('.app-logo,.media-open')) {
-    const cards = [...row.querySelectorAll('.app-logo,.media-open')];
+  if (horizontal && row && active.matches('.app-logo,.media-open,.title-card')) {
+    const cards = [...row.querySelectorAll('.app-logo,.media-open,.title-card')];
     const next = cards[cards.indexOf(active) + sign];
     event.preventDefault();
     if (next) focusControl(next);

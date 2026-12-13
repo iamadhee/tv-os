@@ -6,3 +6,4 @@ Third-party libraries retain their own licenses. The build includes their licens
 texts in dist/third-party.txt. Streaming service names, artwork, logos and media
 belong to their respective owners. TV OS is an independent launcher.
 The directories use IPTV-org, Radio Browser and Audius.
+Streaming discovery reads public collections from Netflix, Prime Video, Apple TV and SonyLIV.

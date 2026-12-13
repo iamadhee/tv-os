@@ -1,9 +1,12 @@
 import Picker from './design/Picker.jsx';
+import { Shelf, ServiceFilter, CinemaPanel } from './Cinema.jsx';
+import { collections } from './recommend.js';
 import Spotlight from './Spotlight.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronRight,
   Library,
+  Bookmark,
   Store,
   Heart,
   Plus,
@@ -48,7 +51,7 @@ export function useCatalog(request, enabled = true) {
     if (!enabled) return;
     let active = true;
     setErrors([]);
-    for (const source of [...directories, 'guide']) {
+    for (const source of [...directories, 'guide', 'streaming']) {
       request('catalog/' + source)
         .then((rows) => {
           if (active) setData((old) => ({ ...old, [source]: rows }));
@@ -71,9 +74,10 @@ export function useCatalog(request, enabled = true) {
   return {
     items,
     guide: data.guide || [],
+    movies: data.streaming || [],
     errors,
     retry: () => retry((n) => n + 1),
-    loading: Object.keys(data).length + errors.length < directories.length + 1,
+    loading: [...directories, 'guide', 'streaming'].some((k) => !data[k] && !errors.includes(k)),
   };
 }
 
@@ -101,7 +105,9 @@ export function Art({ item }) {
           onError={() => setFailed((old) => ({ ...old, [image]: true }))}
         />
       ) : broadcast ? (
-        <span className="station-name">{item.name}</span>
+        <span aria-hidden="true" className="station-name">
+          {item.name}
+        </span>
       ) : (
         <Icon />
       )}
@@ -153,12 +159,27 @@ function DiscoverView({
     return () => clearTimeout(timer);
   }, [message]);
   useEffect(() => {
-    request('library')
-      .then(setHistory)
-      .catch(() => setMessage('Library unavailable'));
+    let active = true;
+    const refresh = () =>
+      request('library')
+        .then((data) => {
+          if (active) setHistory((old) => (JSON.stringify(old) === JSON.stringify(data) ? old : data));
+        })
+        .catch(() => {
+          if (active) setMessage('Library unavailable');
+        });
+    refresh();
+    const timer = setInterval(() => {
+      if (!document.hidden && ['Home', 'Library'].includes(section)) refresh();
+    }, 8000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, [request, section, revision]);
   useEffect(() => {
     setFilters({});
+    setPanel(null);
     setSearch('');
     setCount(32);
     setMessage('');
@@ -173,7 +194,10 @@ function DiscoverView({
     .filter((a) => a.progress > 5)
     .map((a) => byId.get(a.id))
     .filter(Boolean);
-  const favourites = items.filter((a) => saved.has(a.id));
+  const favourites = history
+    .filter((h) => h.liked)
+    .map((h) => byId.get(h.id))
+    .filter(Boolean);
   const [adding, setAdding] = useState(false);
   async function addWebsite(event) {
     event.preventDefault();
@@ -207,6 +231,22 @@ function DiscoverView({
   const home = section === 'Home';
   const library = section === 'Library';
   const query = search.trim().toLowerCase();
+  const [panel, setPanel] = useState(null);
+  const cinema = useMemo(
+    () => collections(catalog.movies, history, query),
+    [catalog.movies, history, query],
+  );
+  const update = async (id) => setHistory(await request('library', { id, liked: !saved.has(id) }));
+  async function watch(item) {
+    try {
+      const next = await request('library', { id: item.id, progress: 0 });
+      setHistory(next);
+    } catch {
+      setMessage('Could not update viewing history');
+    }
+    return open(item);
+  }
+  const shelf = (title, items) => <Shelf key={title} title={title} items={items} onSelect={setPanel} />;
   const base = useMemo(
     () =>
       store
@@ -250,7 +290,7 @@ function DiscoverView({
       .toLowerCase()
       .includes(query);
   const filtered =
-    home && !query
+    library || (home && !query)
       ? []
       : base.filter(
           (a) =>
@@ -263,13 +303,18 @@ function DiscoverView({
       setMessage('Could not update favourites');
     }
   }
+  const [installing, setInstalling] = useState(null);
   async function install(item, enabled) {
+    if (installing) return;
+    setInstalling(item.id);
     try {
       const result = await request('store', { id: item.id, install: enabled });
       changeApps(result.apps);
       setMessage(item.name + (enabled ? ' installed on TV Home' : ' removed from TV Home'));
     } catch {
       setMessage('Could not update TV Home');
+    } finally {
+      setInstalling(null);
     }
   }
   function row(title, list, rail = true) {
@@ -293,11 +338,7 @@ function DiscoverView({
             const next = program && guide.find((p) => p.guide === a.guide && p.start === program.stop);
             return (
               <article className="media-card" key={a.id}>
-                <button
-                  className="media-open"
-                  onClick={() => play(a, list, i)}
-                  aria-label={'Play ' + a.name}
-                >
+                <button className="media-open" onClick={() => play(a, list, i)}>
                   <Art item={a} />
                   <strong>{a.name}</strong>
                   <small>{program?.title || subtitle(a)}</small>
@@ -331,6 +372,8 @@ function DiscoverView({
     );
   }
   const installed = apps.filter(matches);
+  const localMatches = library ? items.filter((a) => a.kind === 'Local' && matches(a)) : [];
+  const libraryLists = library ? [favourites.filter(matches), recent.filter(matches), localMatches] : [];
   const countries = useMemo(
     () =>
       [...new Set(items.map((a) => a.country).filter((a) => /^[A-Z]{2}$/.test(a)))].sort((a, b) =>
@@ -375,16 +418,19 @@ function DiscoverView({
             }}
           />
         </label>
+        {home && catalog.movies.length > 0 && (
+          <ServiceFilter selection={cinema} onClick={() => setPanel('services')} />
+        )}
         {home && countries.length > 0 && (
           <Picker
-            aria-label="Featured country"
+            aria-label="TV and radio country"
             value={region}
             onChange={(e) => {
               setRegion(e.target.value);
               localStorage.setItem('region', e.target.value);
             }}
           >
-            <option value="">Worldwide</option>
+            <option value="">TV & radio</option>
             {countries.map((code) => (
               <option value={code} key={code}>
                 {label(code, regions)}
@@ -419,7 +465,28 @@ function DiscoverView({
           {message}
         </p>
       )}
-      {home && !query && !compact && <Spotlight go={go} />}
+      {home &&
+        catalog.movies.length > 0 &&
+        cinema.services.length > 0 &&
+        !cinema.spotlight.length &&
+        !query && (
+          <p role="status">
+            No titles from your services right now. Change My services to see other titles.
+          </p>
+        )}
+      {home && !query && !compact && (
+        <Spotlight go={go} titles={cinema.spotlight} watch={watch} onSelect={setPanel} />
+      )}
+      {panel && (
+        <CinemaPanel
+          panel={panel}
+          close={() => setPanel(null)}
+          selection={cinema}
+          watch={watch}
+          toggle={update}
+        />
+      )}
+      {home && query && shelf('Movies and series', cinema.results)}
       {home && (installed.length > 0 || !query) && (
         <section className="shelf">
           <h2>Your apps</h2>
@@ -435,23 +502,29 @@ function DiscoverView({
             </button>
             {adding ? (
               <form onSubmit={addWebsite}>
-                <input
-                  name="website"
-                  type="text"
-                  inputMode="url"
-                  placeholder="example.com"
-                  aria-label="Website address"
-                  required
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  maxLength={2048}
-                />
-                <input
-                  name="title"
-                  placeholder="Name (optional)"
-                  aria-label="Website name"
-                  maxLength={60}
-                />
+                <label>
+                  Website address
+                  <input
+                    name="website"
+                    type="text"
+                    inputMode="url"
+                    placeholder="example.com"
+                    aria-label="Website address"
+                    required
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    maxLength={2048}
+                  />
+                </label>
+                <label>
+                  Website name
+                  <input
+                    name="title"
+                    placeholder="Name (optional)"
+                    aria-label="Website name"
+                    maxLength={60}
+                  />
+                </label>
                 <button className="primary-cta">Add to TV Home</button>
               </form>
             ) : (
@@ -473,11 +546,13 @@ function DiscoverView({
                     <small>{new URL(a.url).hostname}</small>
                   </div>
                   <button
+                    aria-busy={installing === a.id}
+                    aria-disabled={!!installing}
                     aria-label={(found ? 'Remove ' : 'Install ') + a.name}
                     onClick={() => install(a, !found)}
                   >
                     {found ? <Check size="var(--icon-small)" /> : <Plus size="var(--icon-small)" />}
-                    {found ? 'Remove' : 'Install'}
+                    {installing === a.id ? 'Saving…' : found ? 'Remove' : 'Install'}
                   </button>
                 </article>
               );
@@ -486,6 +561,7 @@ function DiscoverView({
         </>
       ) : home && !query ? (
         <>
+          {cinema.shelves.slice(0, 3).map(([title, list]) => shelf(title, list))}
           {row('Continue playing', resume)}
           {row(
             'Recently played',
@@ -498,33 +574,54 @@ function DiscoverView({
               featured.filter((a) => a.kind === kind),
             ),
           )}
+          {cinema.shelves.slice(3).map(([title, list]) => shelf(title, list))}
         </>
       ) : library ? (
         <>
-          {row('Favourites', favourites.filter(matches), false)}
-          {row('Recently played', recent.filter(matches), false)}
-          {row(
-            'On this device',
-            items.filter((a) => a.kind === 'Local' && matches(a)),
-            false,
+          {shelf('My list', cinema.watchlist)}
+          {shelf('Recently opened', cinema.recent)}
+          {row('Favourites', libraryLists[0], false)}
+          {row('Recently played', libraryLists[1], false)}
+          {row('On this device', localMatches, false)}
+          {libraryLists.some((list) => list.length > count) && (
+            <button className="glass-btn" onClick={() => setCount((n) => n + 32)}>
+              Show more
+            </button>
           )}
-          {!recent.length && !favourites.length && (
-            <p>Tap the heart on a channel or track to save it here.</p>
-          )}
+          {!libraryLists.some((list) => list.length) &&
+            !cinema.watchlist.length &&
+            !cinema.recent.length && (
+              <section className="library-empty">
+                <Bookmark size="var(--icon-display)" aria-hidden="true" />
+                <h2>{query ? 'No matches in your library' : 'Save something for later'}</h2>
+                <p>
+                  {query
+                    ? 'Try a different title or channel.'
+                    : 'Choose My list on a movie or series, or tap the heart on a channel or track.'}
+                </p>
+                <button className="primary-cta" onClick={() => (query ? setSearch('') : go('Home'))}>
+                  {query ? 'Clear search' : 'Explore Home'}
+                </button>
+              </section>
+            )}
         </>
       ) : (
         row(filtered.length.toLocaleString() + ' results', filtered, false)
       )}
       {!store && loading && <p role="status">Updating directories…</p>}
-      {!loading && (!home || query) && !filtered.length && !(home && installed.length) && (
-        <p>No matches. Try a different search or filter.</p>
-      )}
+      {!loading &&
+        (!home || query) &&
+        !filtered.length &&
+        !library &&
+        !(home && (installed.length || cinema.results.length)) && (
+          <p>No matches. Try a different search or filter.</p>
+        )}
       {!store && errors.length > 0 && (
         <button className="glass-btn" onClick={retry}>
           Retry unavailable sources · {errors.join(', ')}
         </button>
       )}
-      {!store && (!home || query) && filtered.length > count && (
+      {!store && !library && (!home || query) && filtered.length > count && (
         <button className="glass-btn" onClick={() => setCount((n) => n + 32)}>
           Show more
         </button>

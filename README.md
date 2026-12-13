@@ -10,6 +10,20 @@ Open **Store** on the TV or phone to install IMDb or another curated web app. Us
 
 The remote sends edits as you type. Focus a field, then tap **Keyboard**. The phone requests the field layout without reading its contents. For desktop hints, the host needs Python 3 with PyGObject and AT-SPI. Use the keyboard layout picker for fields that lack accessible metadata, including some embedded frames. Choose **Private** for sensitive entries.
 
+## Sign in to Google
+
+Choose the user icon on TV Home, then **Open Google sign-in**. On the phone, use **Remote settings → Google sign-in**. TV OS releases its fullscreen browser and opens a normal browser window using the dedicated TV profile. Complete any browser setup and sign in directly on the computer. Close the sign-in window to bring back TV Home, then open YouTube or the desired service again.
+
+[Google may reject software-controlled browsers](https://support.google.com/accounts/answer/7675428?hl=en). The sign-in window has no TV debugging connection. TV OS leaves account verification to Google. Use a local keyboard for passwords. Anyone with access to the shared TV profile may be able to use its signed-in services.
+
+## Discover films and series
+
+Browse Home on the TV or tap **Search** on the remote. Choose **All services** to filter the Home shelves. Clear the selection to show every service. Search covers the full loaded catalogue, including other services. Open **Details** to save a title to **My list**, or open the publisher's title page on the TV. Find saved and recently opened titles in **Library**.
+
+The host reads public charts and collections from Netflix, Prime Video, Apple TV and SonyLIV. Regional charts default to India. The global shelves use Netflix's global English-language charts. Ranks belong to each provider and category. New releases depend on the labels in the published collections. Coverage varies by location and provider, and the catalogue is partial. Playback, accounts, subscriptions and availability are managed by each publisher.
+
+**For you** uses the services, genres and formats of titles saved or opened on this TV. TV OS stores these choices locally and shares them with paired remotes. Opening a title records the launch without tracking playback on the provider's site.
+
 ## Watch and listen
 
 Choose **Live TV**, **Radio**, or **Music** to browse free streams. Home search covers installed web apps, directory titles, artists and local media. Pick a featured country for your Home shelves. Save a favourite with the heart. Use the queue button to add an item during playback. The player can collapse while browsing. Opening a third-party web app leaves the built-in player.
@@ -29,14 +43,14 @@ Directory entries change. Individual streams may be offline, region-restricted, 
 
 The host needs Linux, Node.js 22.13 or later, and an installed desktop Chromium-family browser. Chrome is the browser used for local verification. Streaming sites handle their own accounts, playback, regional availability, and DRM. Some sites and Chromium builds have different playback support.
 
-For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.2.0_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
+For Debian and Ubuntu, build with `npm ci` and `npm run deb`. Install with `sudo apt install ./tv-os_2.3.0_all.deb` and open TV OS from the application menu. The menu launcher starts a LAN host if needed. Remove the package with `sudo apt remove tv-os`.
 
 For a user installation from a checkout, run the following commands.
 
 ```sh
 npm ci
 npm pack
-npm install --global ./tv-os-2.2.0.tgz
+npm install --global ./tv-os-2.3.0.tgz
 ```
 
 To update, install the new archive and restart the host. Use `npm uninstall --global tv-os` to remove the npm installation. Both uninstall methods preserve user data.
@@ -66,6 +80,7 @@ For local-only operation, use `tv-os serve` without `--lan`. The host then liste
 | `TV_OS_MEDIA_DIR` | Unset | Folder of playable media to share with paired devices. |
 | `TV_OS_M3U` | Unset | Path to a local extended M3U file with absolute HTTP or HTTPS stream URLs. |
 | `TV_OS_XMLTV` | Unset | Path to an uncompressed XMLTV file. Match channel IDs to M3U tvg-id values. |
+| `TV_OS_DISCOVERY` | `1` | Set to `0` to skip streaming chart requests and keep live directories enabled. |
 | `TV_OS_OFFLINE` | `0` | Set to `1` to skip remote directory downloads. |
 | `TV_OS_PORT` | `4173` | Host port. Use the same value for `tv-os serve` and `tv-os open`. |
 | `TV_OS_HTTPS_PORT` | Unset | Enable a dedicated HTTPS phone port and block LAN control on the HTTP port. Requires OpenSSL. |

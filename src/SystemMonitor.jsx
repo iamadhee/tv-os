@@ -47,7 +47,7 @@ function Sparkline({ data, color }) {
   const area = `0,${h} ${pts.join(' ')} ${w},${h}`;
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="spark-svg" preserveAspectRatio="none">
+    <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} className="spark-svg" preserveAspectRatio="none">
       <polygon points={area} fill={color} opacity="var(--chart-opacity)" />
       <polyline
         points={pts.join(' ')}
@@ -63,6 +63,7 @@ function Sparkline({ data, color }) {
 
 export default function SystemMonitor() {
   const [vitals, setVitals] = useState(null);
+  const [stale, setStale] = useState(false);
   const [cpuHist, setCpuHist] = useState([]);
   const [ramHist, setRamHist] = useState([]);
 
@@ -71,14 +72,15 @@ export default function SystemMonitor() {
     const poll = async () => {
       try {
         const res = await fetch('/api/vitals', { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) throw Error('No data');
         const data = await res.json();
         if (!active) return;
+        setStale(false);
         setVitals(data);
         setCpuHist((h) => [...h.slice(-29), data.cpuPercent]);
         setRamHist((h) => [...h.slice(-29), data.ram?.percent ?? 0]);
       } catch {
-        // ignore transient errors
+        if (active) setStale(true);
       }
     };
     poll();
@@ -93,7 +95,7 @@ export default function SystemMonitor() {
     return (
       <div className="monitor-loading">
         <Activity size="var(--icon-display)" />
-        <span>Loading server vitals…</span>
+        <span role="status">{stale ? 'Monitor unavailable. Retrying…' : 'Loading server vitals…'}</span>
       </div>
     );
   }
@@ -112,6 +114,7 @@ export default function SystemMonitor() {
       <div className="monitor-header-row">
         <div>
           <h1 className="monitor-title">Server Monitor</h1>
+          {stale && <p role="status">Showing the last reading. Reconnecting…</p>}
           <p className="monitor-sub">
             {vitals.hostname} · {vitals.cores} threads · Load {vitals.loadAvg.join(' / ')}
           </p>

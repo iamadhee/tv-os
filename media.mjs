@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { feeds, loadFeed, combine } from './discovery.mjs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
@@ -8,7 +9,9 @@ import { dataDir } from './config.mjs';
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(path.join(dataDir, 'library.sqlite'));
 db.exec(`CREATE TABLE IF NOT EXISTS cache (id TEXT PRIMARY KEY, updated INTEGER, data TEXT);
+  CREATE TABLE IF NOT EXISTS saved_titles (id TEXT PRIMARY KEY, data TEXT);
   CREATE TABLE IF NOT EXISTS library (id TEXT PRIMARY KEY, liked INTEGER DEFAULT 0, played INTEGER DEFAULT 0, progress REAL DEFAULT 0)`);
+const streamingItems = new Map();
 const pending = new Map();
 const env = process.env;
 const hash = (value) => createHash('sha256').update(value).digest('hex').slice(0, 24);
@@ -229,6 +232,19 @@ function programs() {
 export async function catalog(source) {
   if (env.TV_OS_OFFLINE === '1' && ['tv', 'radio', 'music'].includes(source)) return [];
   switch (source) {
+    case 'streaming': {
+      if (env.TV_OS_OFFLINE === '1' || env.TV_OS_DISCOVERY === '0') return [];
+      const results = await Promise.allSettled(
+        feeds.map((key) => cached('charts-' + key, () => loadFeed(key))),
+      );
+      const rows = combine(
+        results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
+      );
+      if (!rows.length) throw Error('Streaming charts are unavailable');
+      streamingItems.clear();
+      for (const row of rows) streamingItems.set(row.id, row);
+      return rows;
+    }
     case 'tv':
       return cached('tv-art', television);
     case 'radio':
@@ -248,6 +264,13 @@ export async function catalog(source) {
 
 export function library(change) {
   if (change && typeof change.id === 'string' && change.id.length <= 100) {
+    const snapshot = streamingItems.get(change.id);
+    if (snapshot && (change.liked || Number.isFinite(change.progress))) {
+      db.prepare('INSERT OR REPLACE INTO saved_titles VALUES (?,?)').run(
+        change.id,
+        JSON.stringify({ ...snapshot, charts: [], fresh: false }),
+      );
+    }
     if (typeof change.liked === 'boolean') {
       db.prepare(
         'INSERT INTO library(id,liked) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET liked=excluded.liked',
@@ -258,5 +281,10 @@ export function library(change) {
       ).run(change.id, Date.now(), change.progress);
     }
   }
-  return db.prepare('SELECT * FROM library ORDER BY played DESC').all();
+  return db
+    .prepare(
+      'SELECT library.*,saved_titles.data FROM library LEFT JOIN saved_titles USING(id) WHERE liked OR played ORDER BY played DESC',
+    )
+    .all()
+    .map(({ data, ...row }) => (data ? { ...row, title: JSON.parse(data) } : row));
 }

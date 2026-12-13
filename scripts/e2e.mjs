@@ -23,6 +23,12 @@ const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
 const button = (name) => p.getByRole('button', { name, exact: true }).last();
 const click = (name) => button(name).click();
+const playTitle = (name) =>
+  p
+    .locator('.media-open')
+    .filter({ has: p.getByText(name, { exact: true }) })
+    .first()
+    .click();
 const wait = async (fn) => {
   for (let i = 0; i < 40; i++) {
     const state = await api('status');
@@ -106,8 +112,32 @@ try {
   tv.on('pageerror', (e) => errors.push(e.message));
   await tv.addInitScript(() => localStorage.setItem('tv-onboarded', '1'));
   await tv.goto(new URL(base).origin, { waitUntil: 'domcontentloaded' });
-  await tv.getByRole('button', { name: 'Next feature' }).click();
-  await tv.getByText('Trending on Audius', { exact: true }).waitFor();
+  if (process.env.TV_OS_OFFLINE === '1') {
+    await tv.getByRole('button', { name: 'Next feature' }).click();
+    await tv.getByText('Trending on Audius', { exact: true }).waitFor();
+  } else {
+    await tv.locator('.cinema-hero').waitFor();
+    await tv.getByRole('button', { name: 'Details', exact: true }).click();
+    const details = tv.locator('dialog.cinema-panel');
+    const title = await details.locator('h2').innerText();
+    await details.getByRole('button', { name: 'My list' }).click();
+    await details.getByRole('button', { name: 'Saved' }).waitFor();
+    await tv.keyboard.press('Escape');
+    await tv.getByRole('heading', { name: 'For you' }).waitFor();
+    await tv.getByRole('button', { name: 'Library', exact: true }).click();
+    await tv.locator('.cinema-shelf').getByText(title, { exact: true }).first().waitFor();
+    await tv.getByRole('button', { name: 'Home', exact: true }).click();
+    await tv.locator('.service-filter').click();
+    await tv.locator('.service-list').getByRole('button', { name: 'Netflix', exact: true }).click();
+    await tv.locator('.service-list [aria-pressed=true]').waitFor();
+    await tv.getByRole('button', { name: 'Done', exact: true }).click();
+    const search = tv.getByLabel('Search catalogue');
+    await search.fill(title);
+    await tv.locator('.cinema-shelf .title-card').first().waitFor();
+    await search.fill('');
+    await tv.locator('.cinema-hero').waitFor();
+    console.log('Streaming charts, saved titles, recommendations, services and search passed');
+  }
   assert.equal(
     await tv
       .locator('.scene')
@@ -128,12 +158,38 @@ try {
     ),
   );
   assert(await tv.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.TV_OS_OFFLINE !== '1') {
+    await tv.mouse.move(0, 0);
+    await tv.emulateMedia({ reducedMotion: 'no-preference' });
+    await tv.evaluate(() => window.scrollTo(0, 0));
+    const feature = tv.locator('.cinema-hero h1');
+    const first = await feature.textContent();
+    await tv.waitForFunction(
+      (name) => document.querySelector('.cinema-hero h1')?.textContent !== name,
+      first,
+      { timeout: 15500 },
+    );
+    await tv.getByRole('button', { name: 'Pause slideshow' }).click();
+    const paused = await feature.textContent();
+    await tiles.first().focus();
+    await tv.mouse.move(0, 0);
+    await tv.waitForTimeout(9600);
+    assert.equal(await feature.textContent(), paused);
+    const matches = (await api('catalog/streaming')).filter((t) => t.name === paused);
+    for (const { url } of matches) {
+      await tv.route(url, (route) => route.fulfill({ contentType: 'text/html', body: 'Provider' }));
+    }
+    await tv.locator('.cinema-hero .primary-cta').click();
+    await tv.waitForURL((url) => matches.some((t) => t.url === url.href));
+    assert((await api('library')).some((h) => h.played && h.title?.name === paused));
+    console.log('Slideshow rotation, pause, provider title link and recent history passed');
+  }
   await tv.close();
   console.log('phone and TV layout, artwork, directional focus and reduced motion passed');
   await click('Store');
   await click('Category');
   await p.getByRole('option', { name: 'Watch', exact: true }).click();
-  await click('Category');
+  await click('Category, Watch');
   await p.getByRole('option', { name: 'Category', exact: true }).click();
 
   await click('Install IMDb');
@@ -153,7 +209,7 @@ try {
   await click('Live TV');
   await p.getByText('Demo show', { exact: true }).waitFor();
   if (process.env.TV_OS_OFFLINE === '1') {
-    await click('Play Example');
+    await playTitle('Example');
     await wait((s) => s.player?.state === 'Unavailable');
     await click('Stop');
     await wait((s) => !s.player);
@@ -161,7 +217,7 @@ try {
   }
   await click('Library');
   await click('Favourite Test');
-  await click('Play Test');
+  await playTitle('Test');
   await wait((s) => s.player?.time > 0);
   await p.waitForTimeout(700);
   await click('Play or pause');
@@ -182,7 +238,7 @@ try {
       console.log(section, items.length);
       await click(section);
       if (source === 'tv') await p.getByText('Demo show', { exact: true }).waitFor();
-      await click('Play ' + items[0].name);
+      await playTitle(items[0].name);
       const s = await wait((s) => s.player?.state === 'Playing' && s.player.kind === section);
       console.log('playing', s.player.name);
       if (source === 'tv') {

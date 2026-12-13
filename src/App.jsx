@@ -108,6 +108,10 @@ export default function App() {
       if (action === 'status') return control.current?.('status') || null;
       if (action === 'home') {
         dismiss();
+        setSignIn(false);
+        document
+          .querySelectorAll('dialog[open]')
+          .forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true })));
         document.activeElement?.blur();
         window.scrollTo(0, 0);
         setView('Home');
@@ -121,7 +125,7 @@ export default function App() {
           setSignIn(false);
           return true;
         }
-        const picker = document.querySelector('dialog.picker-sheet[open]');
+        const picker = document.querySelector('dialog.picker-sheet[open],dialog.cinema-panel[open]');
         if (picker) {
           picker.dispatchEvent(new Event('cancel', { cancelable: true }));
           return true;
@@ -440,6 +444,9 @@ export default function App() {
 
   return (
     <div className="tv-shell">
+      <a className="skip-link" href="#tv-content">
+        Skip to content
+      </a>
       <header className="top-bar">
         <div className="brand-block">
           <div className="brand-pill">
@@ -568,7 +575,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main-stage" key={view}>
+      <main id="tv-content" tabIndex={-1} className="main-stage" key={view}>
         {sections.includes(view) ? (
           <Discover
             key={view}

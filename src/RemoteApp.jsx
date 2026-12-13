@@ -447,7 +447,7 @@ export default function RemoteApp() {
         {status?.signingIn ? (
           <section className="remote-now">
             <span>Google sign-in</span>
-            <strong>Close Chrome to return</strong>
+            <strong>Close sign-in window to return</strong>
           </section>
         ) : desktop ? (
           <section className="remote-now" aria-live="polite">
@@ -644,7 +644,11 @@ export default function RemoteApp() {
           <button
             onClick={() => audio('mute', {})}
             disabled={status?.volume == null}
-            aria-label={status?.muted ? 'Unmute' : 'Mute'}
+            aria-label={
+              status?.muted
+                ? 'Volume, unmute'
+                : (status?.volume == null ? '—' : status.volume + '%') + ' Volume, mute'
+            }
             aria-pressed={Boolean(status?.muted)}
           >
             {status?.muted ? (
@@ -895,7 +899,7 @@ function PadKey({ direction, disabled, send, children }) {
   return (
     <button
       className={direction}
-      aria-label={direction === 'enter' ? 'Select' : direction}
+      aria-label={direction === 'enter' ? 'OK, select' : direction}
       disabled={disabled}
       onPointerDown={start}
       onPointerCancel={stop}
