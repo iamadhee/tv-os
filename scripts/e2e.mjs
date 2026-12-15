@@ -41,20 +41,59 @@ const wait = async (fn) => {
 try {
   await checkRemote(b, phone);
   await p.goto(phone + '/remote');
-  await p.getByLabel('Pairing key').fill('incorrect');
-  await click('Pair remote');
+  const pairTv = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  await pairTv.goto(new URL('/', base).href);
+  await pairTv.getByRole('button', { name: 'Pair a phone' }).click();
+  const digits = pairTv.locator('.pair-digits');
+  const code = (await digits.innerText()).replace(/\s/g, '');
+  assert.match(code, /^\d{6}$/);
+  assert.equal(await pairTv.locator('.trust-details').count(), 0);
+  await pairTv.getByText(/Your browser may say/).waitFor();
+  const post = (path, body, headers = {}) =>
+    fetch(phone + '/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await post('pairing', { action: 'start' })).status, 401);
+  assert.equal((await post('pair', { code }, { Origin: 'https://example.org' })).status, 403);
+  const pairField = p.getByLabel('Pairing code');
+  assert.equal(await pairField.getAttribute('inputmode'), 'numeric');
+  await pairField.fill(code === '000000' ? '111111' : '000000');
   await p.getByRole('alert').waitFor();
   await p.setViewportSize({ width: 568, height: 320 });
   assert(
     await p.evaluate(
       () =>
         document.documentElement.scrollHeight <= innerHeight &&
-        document.querySelector('.remote-pair button').getBoundingClientRect().bottom <= innerHeight,
+        document.querySelector('.remote-pair .pair-note').getBoundingClientRect().bottom <= innerHeight,
     ),
     'Retry pairing without scrolling in landscape',
   );
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.goto(phone + '/remote#key=' + (await api('pairing')).key);
+  await pairField.fill(code);
+  await p.locator('.remote-dpad').waitFor();
+  await pairTv.getByText(/Phone paired/).waitFor();
+  assert.equal((await post('pair', { code })).status, 410);
+  await p.reload();
+  await p.locator('.remote-dpad').waitFor();
+  await pairTv.getByRole('button', { name: 'Pair another phone' }).click();
+  const qrCode = (await digits.innerText()).replace(/\s/g, '');
+  await p.evaluate(() => localStorage.clear());
+  await p.goto(phone + '/remote#code=' + qrCode);
+  await pairTv.getByText(/Phone paired/).waitFor();
+  await p.waitForFunction(() => !location.hash && localStorage.getItem('tv-os-remote-key'));
+  await pairTv.getByRole('button', { name: 'Pair another phone' }).click();
+  const cancelled = (await digits.innerText()).replace(/\s/g, '');
+  const closing = pairTv.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/pairing') && response.request().postDataJSON().action === 'close',
+  );
+  await pairTv.keyboard.press('Escape');
+  await closing;
+  assert.equal((await post('pair', { code: cancelled })).status, 410);
+  await pairTv.close();
+  console.log('TV and phone pairing, wrong code, one use, reconnect, QR link and cancellation passed');
   const unauthorized = await fetch(base + 'input/move', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

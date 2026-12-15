@@ -111,6 +111,7 @@
   --type-tv-display: clamp(44px, 4.7vw, 105px);
   --tracking-title: -0.025em;
   --tracking-display: -0.045em;
+  --tracking-digits: 0.18em;
   --space-hairline: 1px;
   --space-xxs: 2px;
   --space-xs: 4px;

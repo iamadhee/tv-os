@@ -1,4 +1,4 @@
-const CACHE = 'tv-remote-v8';
+const CACHE = 'tv-remote-v9';
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {

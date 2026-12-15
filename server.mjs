@@ -1,6 +1,7 @@
 import { serveSetup } from './setup.mjs';
 import http from 'node:http';
 import https from 'node:https';
+import { createPairing } from './pairing.mjs';
 import { prepareHttps } from './https.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,6 +36,7 @@ const APPS_FILE = path.join(dataDir, 'apps.json');
 const tls = process.env.TV_OS_HTTPS_PORT
   ? prepareHttps(dataDir, getLocalIp().ip, port, Number(process.env.TV_OS_HTTPS_PORT))
   : null;
+const pairing = createPairing();
 const remoteKey = Buffer.from(getRemoteKey(Boolean(tls)));
 const browser = createBrowser({ executable: browserExecutable, profileDir, homeUrl });
 const desktop = process.env.TV_OS_ENABLE_DESKTOP === '1' ? createDesktop() : null;
@@ -191,14 +193,14 @@ function getCpuTempC() {
 }
 
 function getLocalIp() {
-  const ifaces = os.networkInterfaces();
-  for (const [name, addrs] of Object.entries(ifaces)) {
-    if (name === 'lo' || !addrs) continue;
-    for (const addr of addrs) {
-      if (addr.family === 'IPv4' && !addr.internal) {
-        return { ip: addr.address, iface: name };
-      }
-    }
+  // Prefer the Wi-Fi or Ethernet link over container bridges and VPN adapters.
+  const interfaces = Object.entries(os.networkInterfaces());
+  const physical = (name) => /^(wl|en|eth)/.test(name);
+  interfaces.sort(([a], [b]) => Number(physical(b)) - Number(physical(a)));
+  for (const [name, addresses] of interfaces) {
+    if (/^(docker|veth|br-[a-f0-9]{12}$)/.test(name)) continue;
+    const address = addresses?.find((addr) => addr.family === 'IPv4' && !addr.internal);
+    if (address) return { ip: address.address, iface: name };
   }
   return { ip: 'Offline', iface: '-' };
 }
@@ -428,7 +430,6 @@ async function handle(req, res) {
 
   try {
     if (route.startsWith('/api/')) {
-      if (!local && !isPaired(req)) return sendJson(res, 401, { error: 'Pair your remote first' });
       if (req.method === 'POST') {
         if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
           return sendJson(res, 415, { error: 'Expected JSON' });
@@ -440,17 +441,32 @@ async function handle(req, res) {
           return sendJson(res, 403, { error: 'Origin does not match this TV' });
         }
       }
+      if (route === '/api/pair' && req.method === 'POST') {
+        const result = pairing.redeem((await readBody(req))?.code);
+        if (result === 'paired') return sendJson(res, 200, { key: remoteKey.toString() });
+        if (result === 'invalid')
+          return sendJson(res, 400, { error: 'Check the six digits on your TV.' });
+        return sendJson(res, result === 'locked' ? 429 : 410, {
+          error: 'Open Phone remote on TV Home for a new code.',
+        });
+      }
+      if (!local && !isPaired(req)) return sendJson(res, 401, { error: 'Pair your remote first' });
     }
 
-    if (route === '/api/pairing' && req.method === 'GET') {
+    if (route === '/api/pairing' && req.method === 'POST') {
       if (!local || req.headers['sec-fetch-site'] === 'cross-site') {
         return sendJson(res, 403, { error: 'Open TV Home on the host' });
       }
+      const { action, id } = (await readBody(req)) ?? {};
+      if (action === 'close') pairing.close(id);
+      if (action === 'check' || action === 'close')
+        return sendJson(res, 200, { state: pairing.check(id) });
+      if (action !== 'start') return sendJson(res, 400, { error: 'Invalid pairing request' });
       const ip = getLocalIp().ip;
       const url =
         (tls && host !== '127.0.0.1' ? tls.url : remoteUrl) ||
         (host === '127.0.0.1' || ip === 'Offline' ? '' : `http://${ip}:${port}/remote`);
-      return sendJson(res, 200, { url, key: url ? remoteKey.toString() : null, setup: tls?.setup });
+      return sendJson(res, 200, { url, ...(url && pairing.start()), setup: tls?.setup });
     }
     if (route.startsWith('/api/catalog/') && req.method === 'GET') {
       return sendJson(res, 200, await catalog(route.split('/').pop()));

@@ -403,10 +403,6 @@ dialog.cinema-panel {
 .pending-feature > span:last-child {
   width: 27%;
 }
-.trust-details .save-certificate {
-  margin-top: var(--space-sm);
-  min-height: var(--tap-min);
-}
 .trust-details p {
   margin-block: var(--space-sm);
 }

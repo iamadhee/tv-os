@@ -72,15 +72,15 @@ version=$(node -p "require('./package.json').version")
 sudo apt install "./tv-os_${version}_all.deb"
 ```
 
-The **TV OS** menu entry opens Home and starts a LAN host if needed. For encrypted control, start the HTTPS host below before using the menu entry.
+The **TV OS** menu entry opens Home and starts a LAN host if needed. For encrypted control, start an [HTTPS host](docs/https.md) first.
 
 ## Pair a phone
 
-Connect both devices to the same trusted network. Start the installed CLI with HTTPS enabled. For a source checkout, substitute `node bin/tv-os.mjs` for `tv-os` in both commands.
+Connect both devices to the same trusted private network. If the desktop launcher has already started a LAN host, skip to step 1. For a source checkout, substitute `node bin/tv-os.mjs` for `tv-os` in both commands.
 
 ```sh
 # Terminal 1
-TV_OS_HTTPS_PORT=4174 tv-os serve --lan
+tv-os serve --lan
 ```
 
 ```sh
@@ -88,12 +88,13 @@ TV_OS_HTTPS_PORT=4174 tv-os serve --lan
 tv-os open
 ```
 
-1. Select **Phone remote** on TV Home and scan the first QR code.
-2. Follow the [Android or iPhone certificate guide](docs/https.md). Compare the certificate fingerprint with the one shown on the TV before trusting it. Stop if they differ.
-3. Tap **Check secure connection**. Scan the second QR code to pair. Keep this code private.
-4. Tap **Home**, then open **Apps** or choose **Trackpad**. For live typing, focus a text field and tap **Keyboard**.
+1. Open **Phone remote** on TV Home. Leave the pairing window open.
+2. Scan the QR code with your phone camera. Alternatively, open the displayed address in your browser and type the six digits. The remote connects automatically.
+3. Tap **Home**, then open **Apps** or choose **Trackpad**. For live typing, focus a text field and tap **Keyboard**.
 
-Keep both ports on your private network. Running `--lan` without the HTTPS setting exposes the remote over plain HTTP. [Desktop control](docs/desktop.md#one-system-cursor) and host power controls are optional and disabled by default.
+The code works once and expires after five minutes or five wrong guesses. Choose **Pair another phone** for a second device. Bookmark the remote after pairing. The browser remembers this TV at that address.
+
+Your browser may show [“Not secure”](https://support.google.com/chrome/answer/95617?hl=en) because the default LAN remote uses HTTP without certificate setup. Anyone able to intercept traffic could read commands, typing and the credential that controls your TV. Use trusted Wi-Fi only, keep the port private and type passwords on the computer. For encrypted control, follow the [optional HTTPS guide](docs/https.md). [Desktop control](docs/desktop.md#one-system-cursor) and host power controls are optional and disabled by default.
 
 ## Everyday controls
 
@@ -109,7 +110,8 @@ Keep both ports on your private network. Running `--lan` without the HTTPS setti
 ## Troubleshooting
 
 - **Home does not open.** Check that the host is running in your graphical session. Set `TV_OS_BROWSER` to the installed browser executable if automatic detection fails.
-- **The phone cannot connect.** Check that the host started with `--lan`, both devices can reach each other and the firewall allows the selected ports on your LAN. Use the alternate address in the setup guide if the hostname fails.
+- **The phone cannot connect.** Check that the host started with `--lan`, both devices can reach each other and the firewall allows the selected ports on your LAN. Reopen **Phone remote** and scan the current QR code if the address changed.
+- **The remote asks to pair again.** Use a fresh six-digit code. Switching browser, address or protocol can require pairing again. A previous HTTPS shortcut will not reach an HTTP-only host.
 - **Volume controls are unavailable.** Check the host’s default audio output with `wpctl get-volume @DEFAULT_AUDIO_SINK@`. Volume and mute use PipeWire and WirePlumber.
 - **A stream fails.** Try another channel. Availability, browser codecs and cross-origin access vary by source.
 
@@ -119,7 +121,7 @@ For more details, see the [usage guide](docs/usage.md), [environment variables a
 
 Stop the host before updating. Run `git pull --ff-only`, then repeat your installation method and restart the host. For the user installation, run `npm ci` before packing the update.
 
-Remove a user installation with `npm uninstall --global --prefix "$HOME/.local" tv-os`. For Debian packages, use `sudo apt remove tv-os`. Both keep your library, pairing configuration and browser profile. Remove any [user service](docs/desktop.md) you created and [remove the TV certificate](docs/https.md) from phones you no longer use with it.
+Remove a user installation with `npm uninstall --global --prefix "$HOME/.local" tv-os`. For Debian packages, use `sudo apt remove tv-os`. Both keep your library, pairing configuration and browser profile. Remove any [user service](docs/desktop.md) you created and, if you enabled HTTPS, [remove the TV certificate](docs/https.md) from phones you no longer use with it.
 
 ## Contributing
 

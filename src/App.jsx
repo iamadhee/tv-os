@@ -70,6 +70,7 @@ export default function App() {
   const [signInError, setSignInError] = useState('');
   const [showPair, setShowPair] = useState(false);
   const [pairing, setPairing] = useState(null);
+  const [pairAttempt, setPairAttempt] = useState(0);
   const [pairError, setPairError] = useState('');
 
   const saveQueue = useRef(Promise.resolve());
@@ -208,30 +209,66 @@ export default function App() {
 
   useEffect(() => {
     if (!showPair) return;
-    const controller = new AbortController();
+    let closed = false;
+    let timer;
+    let id;
     setPairError('');
     setPairing(null);
+    function cancel() {
+      if (!id) return;
+      fetch('/api/pairing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'close', id }),
+        keepalive: true,
+      }).catch(() => {});
+      id = null;
+    }
+    function fail() {
+      if (closed) return;
+      cancel();
+      setPairing(null);
+      setPairError('Could not reach TV OS. Try again on TV Home.');
+    }
+    async function check() {
+      try {
+        const { state } = await request('pairing', { action: 'check', id });
+        if (closed) return;
+        if (state === 'waiting') timer = setTimeout(check, 1500);
+        else setPairing((data) => ({ ...data, code: null, qr: null, state }));
+      } catch {
+        fail();
+      }
+    }
     async function loadPairing() {
       try {
-        const response = await fetch('/api/pairing', { signal: controller.signal });
-        if (!response.ok) throw new Error('Open TV Home on the TV host to pair.');
-        const data = await response.json();
+        const data = await request('pairing', { action: 'start' });
+        id = data.id;
+        if (closed) return cancel();
         const qr =
           data.url &&
-          (await QRCode.toDataURL(`${data.url}#key=${encodeURIComponent(data.key)}`, {
-            margin: 2,
+          (await QRCode.toDataURL(data.url + '#code=' + data.code, {
+            margin: 3,
             width: 240,
           }));
         const setupQr =
           data.setup && (await QRCode.toDataURL(data.setup.guide, { margin: 2, width: 240 }));
-        if (!controller.signal.aborted) setPairing({ ...data, qr, setupQr });
-      } catch (error) {
-        if (!controller.signal.aborted) setPairError(error.message);
+        if (closed) return;
+        setPairing({ ...data, qr, setupQr });
+        if (id) timer = setTimeout(check, 1500);
+      } catch {
+        fail();
       }
     }
     loadPairing();
-    return () => controller.abort();
-  }, [showPair]);
+    window.addEventListener('pagehide', cancel);
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', cancel);
+      cancel();
+    };
+  }, [showPair, pairAttempt]);
 
   useEffect(() => {
     const onResize = () => setCols(getColumns());
@@ -906,7 +943,22 @@ export default function App() {
             </p>
           )}
           {!pairError && !pairing && <p role="status">Loading pairing details…</p>}
+          {pairing?.state && (
+            <p role="status">
+              {pairing.state === 'paired'
+                ? 'Phone paired. You can close this window.'
+                : pairing.state === 'locked'
+                  ? 'Too many incorrect attempts. Get a new code.'
+                  : 'This code has expired.'}
+            </p>
+          )}
+          {(pairError || pairing?.state) && (
+            <button className="glass-btn" onClick={() => setPairAttempt((value) => value + 1)}>
+              {pairing?.state === 'paired' ? 'Pair another phone' : 'Get new code'}
+            </button>
+          )}
           {pairing &&
+            !pairing.state &&
             (pairing.url ? (
               <>
                 {pairing.setup && (
@@ -921,21 +973,9 @@ export default function App() {
                       <strong>1 · Set up Android or iPhone</strong>
                       <p>
                         Scan on the same Wi-Fi for installation steps. Compare the file’s SHA-256
-                        fingerprint here before trusting it. If you can’t check it, save it on this
-                        computer and transfer it directly.
+                        fingerprint here before trusting it. Stop if it doesn’t match.
                       </p>
                       <code>{pairing.setup.fingerprint}</code>
-                      <button
-                        className="glass-btn save-certificate"
-                        onClick={() => {
-                          const link = document.createElement('a');
-                          link.href = '/tv-os.crt';
-                          link.download = 'tv-os.crt';
-                          link.click();
-                        }}
-                      >
-                        Save certificate
-                      </button>
                     </div>
                   </div>
                 )}
@@ -946,11 +986,20 @@ export default function App() {
                       {pairing.setup ? '2 · Scan after setup to pair' : 'Scan on the same network'}
                     </strong>
                     <p>
-                      To pair manually, open <strong>{pairing.url}</strong> and enter this key.
+                      Or open <strong>{pairing.setup?.alternate || pairing.url}</strong> and enter
                     </p>
-                    <code>{pairing.key}</code>
+                    <code className="pair-digits">
+                      {pairing.code.slice(0, 3)} {pairing.code.slice(3)}
+                    </code>
+                    <p>One use · Valid for 5 minutes</p>
                   </div>
                 </div>
+                {pairing.url.startsWith('http:') && (
+                  <p className="pair-note">
+                    Your browser may say “Not secure”. HTTP leaves typing and controls unencrypted. Only
+                    pair on trusted Wi-Fi.
+                  </p>
+                )}
               </>
             ) : (
               <p>

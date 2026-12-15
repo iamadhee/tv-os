@@ -28,6 +28,7 @@ export async function checkRemote(browser, origin) {
       const path = new URL(req.url()).pathname.slice(5);
       const send = (json) => route.fulfill({ json });
       const auth = req.headers().authorization;
+      if (path === 'pair' && req.postDataJSON().code === '012345') return send({ key: 'fixture' });
       if (!auth) return route.fulfill({ status: 401, json: { error: 'Pair remote' } });
       if (path === 'status') return send(status);
       if (path === 'input/field') return send({ id: 'text', mode: 'text', secret: false });
@@ -58,8 +59,7 @@ export async function checkRemote(browser, origin) {
       return send([]);
     });
     await phone.goto(origin + '/remote');
-    await phone.getByLabel('Pairing key').fill('fixture');
-    await tap('Pair remote');
+    await phone.getByLabel('Pairing code').fill('012 345');
     await phone.getByText('TV window closed', { exact: true }).waitFor();
     await tap('Radio');
     await tap('Queue Station 1');

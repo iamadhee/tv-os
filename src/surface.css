@@ -1152,3 +1152,40 @@ body:has(.remote-shell) {
     font-size: var(--type-label);
   }
 }
+
+.pair-details .pair-digits,
+.remote-pair input {
+  font-family: var(--typeface);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--type-heading);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-digits);
+}
+.pair-details .pair-digits {
+  font-size: var(--type-display);
+  padding: var(--space-sm) var(--space-lg);
+  white-space: nowrap;
+}
+.remote-pair input {
+  text-align: center;
+  min-width: 0;
+  width: 100%;
+}
+.remote-pair .pair-note,
+.pair-card .pair-note {
+  color: var(--text-muted);
+  font-size: var(--type-label);
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .remote-pair input {
+    padding-block: var(--space-xs);
+    font-size: var(--type-title);
+  }
+  .remote-pair label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .remote-pair .pair-note {
+    font-size: var(--type-caption);
+  }
+}

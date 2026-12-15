@@ -13,16 +13,18 @@ Set these variables in the environment that starts the host. Restart the host af
 | `TV_OS_OFFLINE` | `0` | Set to `1` to skip remote directory downloads. |
 | `TV_OS_PORT` | `4173` | Host port. Use the same value for `tv-os serve` and `tv-os open`. |
 | `TV_OS_HTTPS_PORT` | Unset | Enable a dedicated HTTPS phone port and block LAN control on the HTTP port. Requires OpenSSL. |
-| `TV_OS_REMOTE_URL` | First available LAN IPv4 address and `/remote` | Override the advertised HTTP address. Include `/remote`. The built-in HTTPS LAN service uses the hostname on its certificate. |
+| `TV_OS_REMOTE_URL` | Preferred LAN IPv4 address and `/remote` | Override the advertised HTTP address. Include `/remote`. The built-in HTTPS LAN service uses the hostname on its certificate. |
 | `TV_OS_DATA_DIR` | `${XDG_STATE_HOME:-~/.local/state}/tv-os` | App list and dedicated streaming browser profile. |
 | `TV_OS_BROWSER` | First installed Chrome, Chromium, or Brave | Absolute browser executable path or command name. |
-| `TV_OS_REMOTE_KEY` | Generated per transport | Override the shared pairing key. See [Revoking access](#revoking-access). |
+| `TV_OS_REMOTE_KEY` | Generated per transport | Override the saved control credential. Keep it long and random. TV OS generates the six-digit codes separately. See [Revoking access](#revoking-access). |
 | `TV_OS_ENABLE_DESKTOP` | `0` | Set to `1` to enable the [system cursor and laptop keyboard](desktop.md#one-system-cursor) with ydotool. |
 | `TV_OS_BLUETOOTH_DEVICE` | Unset | Optional previously paired audio device address. Uses `bluetoothctl`. |
 | `TV_OS_BLUETOOTH_NAME` | `Bluetooth audio` | Display name for that audio device. |
 | `TV_OS_ENABLE_POWER` | `0` | Set to `1` to expose suspend, restart, and shutdown through the paired remote. Uses host `systemctl` permissions. |
 
 Volume and mute use PipeWire's `wpctl` on the host. The browser profile persists across restarts and has its own streaming logins. For a pre-package installation, copy its `data/apps.json` to the configured data directory before launching. See [Linux desktop integration](desktop.md) for startup examples.
+
+Open **Phone remote** on the host to issue a one-time code. Scanning the QR link or entering the six digits exchanges that code for a saved credential. Closing the pairing dialog cancels a pending code. Successful pairings persist after the dialog closes.
 
 The plain HTTP remote is intended for a trusted local network. The pairing key is a shared bearer credential and is sent over that connection. Use a correctly configured HTTPS endpoint for encrypted transport. Do not forward the LAN port to the public Internet. A reverse proxy should keep the public Host and Origin information when forwarding requests.
 

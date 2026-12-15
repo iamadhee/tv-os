@@ -58,12 +58,16 @@ export default function RemoteApp() {
   useEffect(() => {
     document.title = 'TV Remote';
     function consumePairLink() {
-      const credential = new URLSearchParams(location.hash.slice(1)).get('key');
-      if (!credential) return;
+      const params = new URLSearchParams(location.hash.slice(1));
+      const credential = params.get('key');
+      const code = params.get('code');
+      if (!credential && !code) return;
       history.replaceState(null, '', location.pathname + location.search);
-      setSession((previous) =>
-        previous.credential === credential ? previous : { id: previous.id + 1, credential },
-      );
+      setSession((previous) => {
+        if (/^\d{6}$/.test(code)) return { id: previous.id + 1, credential: '', code };
+        if (!credential || previous.credential === credential) return previous;
+        return { id: previous.id + 1, credential };
+      });
     }
     consumePairLink();
     window.addEventListener('hashchange', consumePairLink);
@@ -71,27 +75,28 @@ export default function RemoteApp() {
   }, []);
 
   // Keep input buffers, UI state and in-flight responses within one pairing.
-  function paired(credential, status) {
-    setSession((previous) =>
-      previous === session ? { id: previous.id + 1, credential, status } : previous,
-    );
+  function paired(credential) {
+    setSession((previous) => (previous === session ? { id: previous.id + 1, credential } : previous));
   }
   return (
     <RemoteSession
       key={session.id}
       credential={session.credential}
-      initialStatus={session.status}
+      initialCode={session.code}
       paired={paired}
     />
   );
 }
 
-function RemoteSession({ credential: key, initialStatus, paired }) {
+function RemoteSession({ credential: key, initialCode, paired }) {
+  const pendingCode = useRef(initialCode);
+  const submitting = useRef(false);
+  const [pairBusy, setPairBusy] = useState(false);
   const [pairInput, setPairInput] = useState('');
-  const [connection, setConnection] = useState(initialStatus ? 'online' : 'checking');
+  const [connection, setConnection] = useState(initialCode ? 'pair' : 'checking');
   const [pairError, setPairError] = useState('');
   const [apps, setApps] = useState([]);
-  const [status, setStatus] = useState(initialStatus || null);
+  const [status, setStatus] = useState(null);
   const [panel, setPanel] = useState(null);
   const [desktop, setDesktop] = useState(false);
   const keyboard = useRef(null);
@@ -135,12 +140,12 @@ function RemoteSession({ credential: key, initialStatus, paired }) {
   }, []);
 
   const request = useCallback(
-    async (path, body, credential = key) => {
-      const headers = credential ? { Authorization: `Bearer ${credential}` } : {};
+    async (path, body) => {
+      const headers = key && path !== 'pair' ? { Authorization: `Bearer ${key}` } : {};
       const controller = new AbortController();
       const timeout = setTimeout(
         () => controller.abort(),
-        path === 'status' || path.startsWith('input/') ? 4000 : 30000,
+        path === 'status' || path === 'pair' || path.startsWith('input/') ? 4000 : 30000,
       );
       const options = { headers, cache: 'no-store', signal: controller.signal };
       if (body !== undefined) {
@@ -190,7 +195,9 @@ function RemoteSession({ credential: key, initialStatus, paired }) {
     }
   }, [request]);
 
+  const needsPairing = connection === 'pair';
   useEffect(() => {
+    if (needsPairing) return;
     let timer,
       stopped = false;
     const poll = async () => {
@@ -230,19 +237,31 @@ function RemoteSession({ credential: key, initialStatus, paired }) {
       window.removeEventListener('pageshow', resume);
       window.removeEventListener('offline', offline);
     };
-  }, [refreshStatus, refreshApps]);
+  }, [refreshStatus, refreshApps, needsPairing]);
 
-  async function pair(event) {
-    event.preventDefault();
+  async function pair(code) {
+    if (submitting.current || code.length !== 6) return;
+    submitting.current = true;
+    setPairBusy(true);
     setPairError('');
-    const credential = pairInput.trim();
     try {
-      const data = await request('status', undefined, credential);
-      paired(credential, data);
-    } catch {
-      setPairError('Pairing failed. Check the key and your network connection.');
+      const data = await request('pair', { code });
+      paired(data.key);
+    } catch (error) {
+      setPairInput('');
+      setPairError(error.name === 'Error' ? error.message : 'Check your Wi-Fi and try again.');
+    } finally {
+      submitting.current = false;
+      setPairBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!pendingCode.current) return;
+    const code = pendingCode.current;
+    pendingCode.current = null;
+    pair(code);
+  }, []);
 
   async function command(path, body, { quiet = false } = {}) {
     if (!quiet) buzz();
@@ -423,26 +442,41 @@ function RemoteSession({ credential: key, initialStatus, paired }) {
     offline: 'Reconnecting…',
   };
 
-  if (connection === 'pair') {
+  if (needsPairing) {
     return (
       <main className="remote-stage">
-        <form className="remote-pair" onSubmit={pair}>
+        <form
+          className="remote-pair"
+          onSubmit={(event) => {
+            event.preventDefault();
+            pair(pairInput);
+          }}
+        >
           <div className="remote-mark">
             <Tv size="var(--icon-large)" />
           </div>
-          <h1>Pair your TV remote</h1>
+          <h1>Pair your remote</h1>
           <p>
-            Open Phone remote on TV Home and enter the pairing key, or scan the QR code with your camera.
+            On TV Home, open <strong>Phone remote</strong>. Scan the QR code or enter the six digits
+            shown on TV.
           </p>
-          <label htmlFor="pair-key">Pairing key</label>
+          <label htmlFor="pair-code">Pairing code</label>
           <input
-            id="pair-key"
+            id="pair-code"
             value={pairInput}
-            onChange={(event) => setPairInput(event.target.value)}
-            type="password"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck="false"
+            onChange={(event) => {
+              const code = event.target.value.replace(/\D/g, '').slice(0, 6);
+              setPairInput(code);
+              setPairError('');
+              if (code.length === 6) pair(code);
+            }}
+            inputMode="numeric"
+            pattern="[0-9]{6}"
+            autoComplete="one-time-code"
+            enterKeyHint="go"
+            readOnly={pairBusy}
+            placeholder="······"
+            aria-invalid={!!pairError}
             required
           />
           {pairError && (
@@ -450,9 +484,12 @@ function RemoteSession({ credential: key, initialStatus, paired }) {
               {pairError}
             </p>
           )}
-          <button type="submit" className="remote-primary">
-            Pair remote <ChevronRight size="var(--icon-medium)" />
-          </button>
+          {pairBusy && <p role="status">Pairing…</p>}
+          {location.protocol === 'http:' && (
+            <p className="pair-note">
+              “Not secure” means HTTP is unencrypted. Use trusted Wi-Fi and avoid typing passwords.
+            </p>
+          )}
         </form>
       </main>
     );

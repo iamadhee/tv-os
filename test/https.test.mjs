@@ -30,6 +30,7 @@ test('Phone setup gives device-specific instructions and keeps control off HTTP'
   assert.match(page('/setup', 'iPhone'), /Download tv-os.cer/);
   assert.match(page('/setup/iphone/install'), /Certificate Trust Settings/);
   assert.match(page('/setup/android/install'), /CA certificate/);
+  assert.match(page('/setup'), /127\.0\.0\.1:4173\/tv-os\.crt/);
   assert.doesNotMatch(page('/setup/ready'), /HTTPS connected|<script|<input|#key=/);
   assert.match(page('/setup/ready', 'iPad', true), /HTTPS connected/);
   assert.equal(page('/api/status'), null);

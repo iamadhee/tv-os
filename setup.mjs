@@ -54,7 +54,7 @@ export function setupPage(tls, path, agent, encrypted) {
     ? `
     <p class="success">HTTPS connected</p>
     <p>If you saw a browser security warning, stop and check the certificate. Otherwise, scan <b>code 2</b> on the TV with your camera.</p>
-    <p>Prefer to type the key? Open the remote below and enter the pairing key shown on your TV.</p>
+    <p>Or open the remote and enter the six-digit code on your TV.</p>
     ${button('/remote', 'Open remote', true)}
     <details><summary>Keep the remote on your Home Screen</summary><p>After pairing, use Safari’s Share menu on iPhone or the Chrome menu on Android. Choose <b>Add to Home Screen</b>. You may need to pair again.</p></details>`
     : `<nav aria-label="Your phone">
@@ -74,7 +74,7 @@ export function setupPage(tls, path, agent, encrypted) {
       <p>A root certificate changes trust across your device. This download uses HTTP. Compare the file’s SHA-256 fingerprint with the one on your TV before installing.</p>
       <details><summary>How to check the file</summary>
       <p>${iphone ? 'In Settings, open the downloaded profile and look for More Details and the certificate fingerprint.' : 'In your file manager, look for a SHA-256 checksum in the downloaded file’s details.'} Check every digit against the TV. Ignore spaces and separators.</p>
-      <p>If the fingerprint is unavailable, skip this download. Use <b>Save certificate</b> on the TV computer. Transfer that file directly by USB or another trusted method. A mismatch means you should stop.</p></details></section>
+      <p>If the fingerprint is unavailable, skip this download. Open <b>http://127.0.0.1:${new URL(tls.setup.guide).port || 80}/tv-os.crt</b> on the TV computer. Transfer that file directly by USB or another trusted method. A mismatch means you should stop.</p></details></section>
       <p>${iphone ? 'Open this page in Safari. Tap Download, then Allow and Close.' : 'Save the file to Downloads. Android may tell you to finish in Settings.'} Then tap <b>Next</b>.</p>
       ${button('/' + file, 'Download ' + file, true)}
       ${button(base + '/install', 'Next · Installation steps')}
